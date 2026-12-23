@@ -1,0 +1,513 @@
+/* Atlas round 1: one globe, many atlases. A layer on the menu round; every name is riff-atlas-*.
+   One color per atlas (--atlas), and it only ever means "this story". */
+
+/* ---------- the panel belongs to the atlas while one is open ---------- */
+.panel.riff-atlas-on > :not(.riff-atlas){display:none !important}
+.riff-atlas{display:none;flex-direction:column;gap:20px;padding-top:22px;--atlas:var(--fg)}
+.panel.riff-atlas-on > .riff-atlas{display:flex}
+
+.riff-atlas-head{display:flex;flex-direction:column;gap:6px}
+.riff-atlas-h{margin:0;font:600 28px/1.1 var(--font-display);letter-spacing:-.015em}
+.riff-atlas-sub{margin:0;color:var(--muted);font-size:14px;line-height:1.5;text-wrap:pretty}
+.riff-atlas-kick{margin:0;font:500 12px/1.3 var(--font-mono);color:var(--atlas)}
+.riff-atlas-title{margin:0;font:600 26px/1.12 var(--font-display);letter-spacing:-.015em;text-wrap:balance;overflow-wrap:anywhere}
+.riff-atlas-place{margin:0;color:var(--muted);font-size:13px}
+.riff-atlas-lead{margin:0;font-size:16px;line-height:1.5;text-wrap:pretty}
+
+/* the shelf */
+.riff-atlas-shelf{display:flex;flex-direction:column;gap:12px}
+.riff-atlas-book{position:relative;display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;box-sizing:border-box;
+  padding:16px 16px 14px 24px;border-radius:16px;border:1px solid var(--line);background:var(--bg);cursor:pointer;overflow:hidden;
+  box-shadow:0 1px 2px rgba(22,34,47,.05);transition:transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease-out, border-color .16s ease-out}
+.riff-atlas-book:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(22,34,47,.06), 0 10px 24px rgba(22,34,47,.10);border-color:color-mix(in srgb, var(--atlas) 40%, var(--line))}
+.riff-atlas-book .spine{position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--atlas)}
+.riff-atlas-book .span{font:500 11.5px/1.3 var(--font-mono);color:var(--atlas)}
+.riff-atlas-book .name{font:600 19px/1.2 var(--font-display);letter-spacing:-.01em}
+.riff-atlas-book .why{font-size:13.5px;line-height:1.5;color:var(--fg);text-wrap:pretty}
+.riff-atlas-book .foot{margin-top:6px;font-size:12px;color:var(--muted)}
+.riff-atlas-free{align-self:flex-start}
+.riff-atlas > .riff-back{align-self:flex-start;cursor:pointer}
+
+/* the one dark key: the step that moves the reading on */
+.riff-atlas-key{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 18px;border-radius:999px;border:0;
+  background:var(--fg);color:var(--bg);font:600 13.5px/1.2 var(--font-body);cursor:pointer;max-width:100%;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1), opacity .16s ease-out}
+.riff-atlas-key:hover{transform:translateY(-1px);opacity:.92}
+.riff-atlas-step{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--chip);
+  font:500 13.5px/1.2 var(--font-body);cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1), background-color .16s ease-out}
+.riff-atlas-step:hover:not(:disabled){transform:translateY(-1px);background:var(--chip-hover)}
+.riff-atlas-step:disabled{opacity:.4;cursor:default}
+.riff-atlas .riff-atlas-key{align-self:flex-start}
+
+/* the contents page */
+.riff-atlas-stops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.riff-atlas-stop{display:flex;align-items:flex-start;gap:12px;width:calc(100% + 16px);margin:0 -8px;box-sizing:border-box;padding:9px 8px;border:0;border-radius:10px;
+  background:none;text-align:left;cursor:pointer;transition:background-color .12s ease-out}
+.riff-atlas-stop:hover{background:var(--chip)}
+.riff-atlas-stop .n, .riff-atlas-mark .n{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--atlas);color:#fff;
+  font:600 11px/1 var(--font-mono)}
+.riff-atlas-stop .main, .riff-atlas-thread .main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.riff-atlas-stop .nm, .riff-atlas-thread .nm{font-size:14px;font-weight:500;line-height:1.35}
+.riff-atlas-stop .wh, .riff-atlas-thread .wh{font-size:12.5px;line-height:1.45;color:var(--muted);text-wrap:pretty}
+.riff-atlas-stop .also{align-self:flex-start;margin-top:3px;font-size:11.5px;line-height:1.3;color:var(--other);
+  padding:2px 8px;border-radius:999px;background:color-mix(in srgb, var(--other) 10%, transparent)}
+
+/* a stop */
+.riff-atlas-trail{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.riff-atlas-trail .riff-back{min-width:0;max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;line-height:28px;cursor:pointer}
+.riff-atlas-trail .count{flex:none;font:500 11.5px/1 var(--font-mono);color:var(--muted)}
+.riff-atlas-wp{display:flex;flex-direction:column;gap:12px}
+.riff-atlas-wp .pic{display:block;width:100%;max-height:240px;object-fit:cover;object-position:50% 22%;border-radius:12px;background:var(--chip)}
+.riff-atlas-wp .pic[hidden]{display:none}
+.riff-atlas-wp .body{margin:0;font-size:13.5px;line-height:1.6;color:var(--fg);text-wrap:pretty}
+.riff-atlas-wp .body .cite{display:block;width:fit-content;margin-top:6px}
+.riff-atlas-wp.wait .body{min-height:84px;border-radius:10px;background:var(--chip)}
+
+.riff-atlas-threads{display:flex;flex-direction:column;gap:8px}
+.riff-atlas-threads .label{margin:6px 0 2px}
+.riff-atlas-thread{display:flex;align-items:flex-start;gap:10px;width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg);text-align:left;cursor:pointer;transition:transform .16s cubic-bezier(.2,.8,.2,1), border-color .16s ease-out, box-shadow .16s ease-out}
+.riff-atlas-thread:hover{transform:translateY(-1px);border-color:color-mix(in srgb, var(--other) 50%, var(--line));box-shadow:0 8px 20px rgba(22,34,47,.08)}
+.riff-atlas-thread .dot{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--other)}
+.riff-atlas-thread.cross{border-color:color-mix(in srgb, var(--other) 35%, var(--line));background:color-mix(in srgb, var(--other) 6%, var(--bg))}
+.riff-atlas-thread.cross .nm{color:var(--other);font-weight:600}
+.riff-atlas-thread.cross .wh{color:var(--fg)}
+.riff-atlas-thread .go{flex:none;color:var(--muted);font-size:15px;line-height:1.35}
+.riff-atlas-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:6px;border-top:1px solid var(--line);margin-top:4px;padding-top:16px}
+.riff-atlas-nav .riff-atlas-key{align-self:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:40px;flex:0 1 auto}
+
+/* ---------- the stage: the globe redrawn around the atlas ---------- */
+.stage.riff-atlas-on .toolbar, .stage.riff-atlas-on .riff-time, .stage.riff-atlas-on .hint, .stage.riff-atlas-on .pin{display:none !important}
+.stage.riff-atlas-open .riff-beacons{opacity:0}
+.riff-beacons{transition:opacity .4s ease-out}
+
+.riff-atlas-door{position:absolute;z-index:5;left:max(20px,env(safe-area-inset-left,0px));top:66px;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
+  background:var(--tag-bg);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:500 13px/1 var(--font-body);cursor:pointer;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1), background-color .16s ease-out}
+.riff-atlas-door:hover{transform:translateY(-1px);background:var(--chip-hover)}
+
+.riff-atlas-layer{position:absolute;inset:0;pointer-events:none;z-index:3;--atlas:var(--fg)}
+.riff-atlas-arcs{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.riff-atlas-arc{fill:none;stroke:var(--atlas);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:.5 7;filter:drop-shadow(0 0 2px rgba(255,255,255,.9))}
+
+.riff-atlas-mark{position:absolute;left:0;top:0;width:0;height:0;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;will-change:transform}
+.riff-atlas-mark .n{position:absolute;left:-11px;top:-11px;box-shadow:0 0 0 2px #fff, 0 2px 8px rgba(22,34,47,.3);
+  transition:transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s ease-out}
+.riff-atlas-mark::before{content:'';position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%}      /* a fair target for a finger */
+.riff-atlas-mark:hover .n{transform:scale(1.12)}
+.riff-atlas-mark.shared .n{box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--atlas), 0 2px 8px rgba(22,34,47,.3)}
+.riff-atlas-mark.now{z-index:2}
+.riff-atlas-mark.now .n{transform:scale(1.3);box-shadow:0 0 0 2px #fff, 0 0 0 5px color-mix(in srgb, var(--atlas) 35%, transparent), 0 4px 14px rgba(22,34,47,.35)}
+.riff-atlas-mark.behind, .riff-atlas-from.behind{visibility:hidden}
+.riff-atlas-mark:focus-visible .n{outline:2px solid var(--route);outline-offset:3px}
+
+.riff-atlas-tag{position:absolute;left:18px;top:-13px;white-space:nowrap;padding:3px 9px;border-radius:8px;background:var(--tag-bg);border:1px solid var(--line);
+  color:var(--fg);font:500 12px/1.5 var(--font-body);box-shadow:0 2px 8px rgba(22,34,47,.08);opacity:0;visibility:hidden;transition:opacity .12s ease-out;pointer-events:none}
+.riff-atlas-mark.now .riff-atlas-tag, .riff-atlas-mark:hover .riff-atlas-tag, .riff-atlas-mark:focus-visible .riff-atlas-tag{opacity:1;visibility:visible}
+.riff-atlas-mark:hover{z-index:3}
+.riff-atlas-mark.left .riff-atlas-tag, .riff-atlas-from.left .riff-atlas-tag{left:auto;right:18px}
+
+.riff-atlas-from{position:absolute;left:0;top:0;width:0;height:0}
+.riff-atlas-from::before{content:'';position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 0 2.5px var(--atlas)}
+.riff-atlas-from .riff-atlas-tag{opacity:1;visibility:visible;left:12px;top:-13px;color:var(--muted)}
+.riff-atlas-from[hidden]{display:none}
+
+@media (pointer:coarse){ .riff-atlas-mark::before{left:-22px;top:-22px;width:44px;height:44px} .riff-atlas-stop{padding-block:12px} }
+@media (max-width:860px){ .riff-atlas-door{top:56px} .riff-atlas{padding-top:18px} }
+@media (prefers-reduced-motion: reduce){
+  .riff-atlas-book, .riff-atlas-key, .riff-atlas-step, .riff-atlas-thread, .riff-atlas-mark .n, .riff-atlas-door, .riff-beacons{transition:none}
+}
+
+/* ---------- round 2: the flow chart and its branches ---------- */
+.riff-atlas-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;font-size:12px;color:var(--muted)}
+.riff-atlas-legend .k{display:inline-flex;align-items:center;gap:7px}
+.riff-atlas-legend i{display:inline-block;width:18px;height:0;border-top:2px solid var(--line)}
+.riff-atlas-legend i.wire{border-top:2px solid var(--atlas);border-radius:2px}
+.riff-atlas-flow{position:relative;padding-left:34px}
+.riff-atlas-flowwires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.riff-atlas-flowwires .spine{fill:none;stroke:var(--line);stroke-width:2}
+.riff-atlas-flowwires .wire{fill:none;stroke:var(--atlas);stroke-width:2;stroke-linecap:round}
+.riff-atlas-flowwires .head{fill:none;stroke:var(--atlas);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.riff-atlas-flow .riff-atlas-stops > li{position:relative}
+.riff-atlas-flow .riff-atlas-stop .n{position:relative;z-index:1;box-shadow:0 0 0 3px var(--panel)}
+.riff-atlas-because{margin:0 0 8px 34px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb, var(--atlas) 6%, transparent);
+  font-size:12.5px;line-height:1.5;color:var(--fg);text-wrap:pretty}
+.riff-atlas-because b{font-weight:600}
+.riff-atlas-because .cite{display:block;width:fit-content;margin-top:4px}
+.riff-atlas-threads .riff-atlas-because{margin:-2px 0 6px 0}
+.riff-atlas-ramp{margin:0 0 10px 34px;display:flex;flex-direction:column;gap:6px;padding-left:12px;border-left:2px solid var(--other)}
+.riff-atlas-ramp .riff-atlas-because{margin:0;background:color-mix(in srgb, var(--other) 6%, transparent)}
+.riff-atlas-rampbtn{display:flex;align-items:flex-start;gap:10px;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;
+  border:1px solid color-mix(in srgb, var(--other) 35%, var(--line));background:var(--bg);text-align:left;cursor:pointer;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease-out}
+.riff-atlas-rampbtn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(22,34,47,.08)}
+.riff-atlas-rampbtn .dot{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--other)}
+.riff-atlas-rampbtn .main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.riff-atlas-rampbtn .nm{font-size:13.5px;font-weight:600;line-height:1.35;color:var(--other)}
+.riff-atlas-rampbtn .wh{font-size:12px;line-height:1.4;color:var(--muted)}
+.riff-atlas-rampbtn .go{flex:none;color:var(--muted)}
+
+/* links drawn on the globe */
+.riff-atlas-wire{fill:none;stroke:var(--atlas);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9;filter:drop-shadow(0 0 2px rgba(255,255,255,.9))}
+.riff-atlas-wire.cross{stroke:var(--other)}
+.riff-atlas-mark.ghost .n{left:-7px;top:-7px;width:14px;height:14px;background:#fff;box-shadow:0 0 0 3px var(--other), 0 2px 8px rgba(22,34,47,.3)}
+.riff-atlas-mark.ghost:hover .riff-atlas-tag, .riff-atlas-mark.ghost:focus-visible .riff-atlas-tag{opacity:1;visibility:visible}
+@media (prefers-reduced-motion: reduce){ .riff-atlas-rampbtn{transition:none} }
+
+/* ---------- round 3: the flow chart is its own view, behind a two-way menu ---------- */
+.riff-atlas-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.riff-atlas-views{position:absolute;z-index:7;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:2px;padding:4px;
+  border-radius:999px;background:var(--tag-bg);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(22,34,47,.10)}
+.riff-atlas-views[hidden]{display:none}
+.riff-atlas-views button{height:32px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--muted);font:500 13px/1 var(--font-body);cursor:pointer;white-space:nowrap;
+  transition:background-color .12s ease-out, color .12s ease-out}
+.riff-atlas-views button:hover{background:var(--chip-hover);color:var(--fg)}
+.riff-atlas-views button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+
+.riff-atlas-board{position:absolute;inset:0;z-index:6;overflow:auto;background:var(--bg);touch-action:pan-x pan-y;overscroll-behavior:contain;--atlas:var(--fg);
+  padding-bottom:64px;box-sizing:border-box;cursor:default;user-select:text;-webkit-user-select:text}
+.riff-atlas-board[hidden]{display:none}
+.riff-atlas-board .inner{position:relative;margin:0 auto}
+.riff-atlas-board svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.riff-atlas-board .spine{fill:none;stroke:var(--line);stroke-width:2}
+.riff-atlas-board .wire{fill:none;stroke-width:2.5;stroke-linecap:round}
+.riff-atlas-board .head{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.riff-atlas-board .lane{position:absolute;top:22px;font:600 11px/1.3 var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--lane, var(--atlas));
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.riff-atlas-board .lane.both{color:var(--faint)}
+.riff-atlas-board .node{position:absolute;display:flex;align-items:flex-start;gap:9px;width:170px;height:66px;box-sizing:border-box;padding:9px 10px;border-radius:12px;
+  border:1px solid var(--line);background:var(--panel);text-align:left;cursor:pointer;overflow:hidden;box-shadow:0 1px 2px rgba(22,34,47,.05);
+  transition:transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease-out, border-color .16s ease-out}
+.riff-atlas-board .node:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(22,34,47,.10);border-color:color-mix(in srgb, var(--node) 45%, var(--line))}
+.riff-atlas-board .node .n{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--node);color:#fff;font:600 10.5px/1 var(--font-mono)}
+.riff-atlas-board .node.other .n{width:10px;height:10px;margin:5px 5px 0 5px}
+.riff-atlas-board .node.both{box-shadow:inset 3px 0 0 var(--node), inset -3px 0 0 var(--other), 0 1px 2px rgba(22,34,47,.05)}
+.riff-atlas-board .node .main{display:flex;flex-direction:column;gap:1px;min-width:0}
+.riff-atlas-board .node .nm{font-size:12.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.riff-atlas-board .node .wh{font-size:11px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.riff-atlas-board .node.other .nm{color:var(--node)}
+.riff-atlas-board .node.now{border-color:var(--node);box-shadow:0 0 0 2px color-mix(in srgb, var(--node) 30%, transparent), 0 8px 20px rgba(22,34,47,.10)}
+.riff-atlas-board .why{position:absolute;white-space:nowrap;translate:-50% -50%;height:20px;padding:0 9px;border-radius:999px;border:1px solid var(--node);background:var(--bg);color:var(--node);
+  font:600 10.5px/1 var(--font-body);cursor:pointer;transition:background-color .12s ease-out, color .12s ease-out}
+.riff-atlas-board .why:hover{background:var(--node);color:#fff}
+.riff-atlas-board .whycard{position:absolute;z-index:3;box-sizing:border-box;padding:12px 14px;border-radius:14px;background:var(--panel);border:1px solid color-mix(in srgb, var(--node) 40%, var(--line));
+  box-shadow:0 1px 2px rgba(22,34,47,.06), 0 14px 36px rgba(22,34,47,.16)}
+.riff-atlas-board .whycard .hd{margin:0 0 6px;font:600 12.5px/1.35 var(--font-body);color:var(--node)}
+.riff-atlas-board .whycard .body{margin:0;font-size:13px;line-height:1.5;text-wrap:pretty}
+.riff-atlas-board .whycard .cite{display:block;width:fit-content;margin-top:6px}
+.riff-atlas-board .legend{position:absolute;margin:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+.riff-atlas-board .legend .k{display:inline-flex;align-items:center;gap:7px}
+.riff-atlas-board .legend i{display:inline-block;width:18px;height:0;background:none;border-radius:0;border-top:2px solid var(--line)}   /* the base page's own .legend i paints an orange bar; a swatch here is only its line */
+.riff-atlas-board .legend i.wire{border-top-color:var(--atlas)}
+@media (prefers-reduced-motion: reduce){ .riff-atlas-board .node, .riff-atlas-views button{transition:none} }
+
+/* the stage never scrolls: clip, so focus on a mark at its edge cannot drag it */
+.stage.riff-atlas-on{overflow:clip}
+
+/* the library: every source a sentence leans on, cited under it */
+.riff-atlas-lead .cite{display:block;width:fit-content;margin-top:6px;font-size:12px;font-weight:400}
+.riff-atlas-lead .cite + .cite, .riff-atlas-because .cite + .cite, .riff-atlas-board .whycard .cite + .cite{margin-top:2px}
+
+/* ---------- hunches: unproven connections, drawn dashed, labeled, and put to the reader ---------- */
+.riff-atlas-board .wire.hunch, .riff-atlas-board .head.hunch{stroke:var(--muted);stroke-width:2}
+.riff-atlas-board .wire.hunch{stroke-dasharray:2 7}
+.riff-atlas-board .why.hunch{border:1px dashed var(--muted);color:var(--muted);--node:var(--muted)}
+.riff-atlas-board .why.hunch:hover{background:var(--muted);color:var(--bg)}
+.riff-atlas-board .legend i.hunch{border-top:2px dotted var(--muted)}
+.riff-atlas-board .whycard.hunch{border:1px dashed var(--muted)}
+.riff-atlas-board .whycard.hunch .hd{color:var(--fg)}
+.riff-hunch{margin:0 0 8px;padding:10px 12px;border:1px dashed var(--muted);border-radius:12px;display:flex;flex-direction:column;gap:2px}
+.riff-hunch-go{align-self:flex-start;margin:0 0 4px -6px;padding:4px 6px;border:0;border-radius:6px;background:none;color:var(--fg);font:600 13px/1.35 var(--font-body);text-align:left;cursor:pointer}
+.riff-hunch-go:hover{background:var(--chip-hover)}
+.riff-hunch-tag{margin:0 0 4px;font:600 10.5px/1.3 var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.riff-hunch-text{margin:0;font-size:13px;line-height:1.5;font-style:italic;text-wrap:pretty}
+.riff-hunch-missing{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--muted);text-wrap:pretty}
+.riff-hunch-missing b{font-weight:600}
+.riff-hunch-vote{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.riff-hunch-vote .q{margin:0 0 6px;font:600 12px/1.3 var(--font-body)}
+.riff-hunch-vote .bs{display:flex;flex-wrap:wrap;gap:6px}
+.riff-hunch-opt{height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--fg);font:500 12px/1 var(--font-body);cursor:pointer;
+  transition:background-color .12s ease-out, color .12s ease-out, border-color .12s ease-out}
+.riff-hunch-opt:hover{background:var(--chip-hover)}
+.riff-hunch-opt[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.riff-hunch-vote .note{margin:6px 0 0;min-height:15px;font-size:11px;line-height:1.35;color:var(--muted)}
+@media (prefers-reduced-motion: reduce){ .riff-hunch-opt{transition:none} }
+
+/* ---------- map looks: the reader picks what the globe is drawn with ---------- */
+.riff-look{margin-top:6px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.riff-look .label{margin:0;font:600 11px/1.3 var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
+.riff-look .note{margin:0;min-height:16px;font-size:11.5px;line-height:1.45;color:var(--muted);text-wrap:pretty}
+.riff-look .riff-seg[aria-busy="true"]{opacity:.6;pointer-events:none}
+
+/* ---------- the story's own map: layers, their legend, and a reading pane that widens ---------- */
+.riff-atlas-plate{fill:none;stroke:var(--atlas);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.riff-atlas-plate.dotted{stroke-dasharray:.1 8}
+.riff-atlas-plate.route{stroke-dasharray:10 7;stroke-width:2.5}
+.riff-atlas-key2{position:absolute;z-index:5;left:12px;top:74px;max-width:232px;box-sizing:border-box;padding:10px 12px;border-radius:12px;background:var(--tag-bg);border:1px solid var(--line);
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;flex-direction:column;gap:6px;--atlas:var(--fg)}
+.riff-atlas-key2[hidden]{display:none}
+.riff-atlas-key2 .hd{align-self:flex-start;padding:0;border:0;background:none;cursor:pointer;margin:0 0 1px;font:600 10.5px/1.3 var(--font-body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.riff-atlas-key2 .row{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.4;color:var(--fg)}
+.riff-atlas-key2 .t{min-width:0;text-wrap:pretty}
+.riff-atlas-key2 .t .cite{display:block;width:fit-content;font-size:11px}
+.riff-atlas-key2 i{flex:none;width:22px;height:0;margin-top:8px;border-top:3px solid var(--atlas)}
+.riff-atlas-key2 i.dot{width:12px;height:12px;margin:2px 5px 0 5px;border:0;border-radius:50%;background:var(--atlas);box-shadow:0 0 0 2px #fff, 0 0 0 3px rgba(22,34,47,.15)}
+.riff-atlas-key2 i.dotted{border-top-style:dotted}
+.riff-atlas-key2 i.route{border-top-style:dashed;border-top-width:2.5px}
+.riff-atlas-key2 i.trail{border-top:2px dotted var(--muted)}
+.riff-atlas-grip{position:absolute;z-index:6;right:0;top:50%;transform:translateY(-50%);width:22px;height:56px;padding:0;border:1px solid var(--line);border-right:0;border-radius:10px 0 0 10px;
+  background:var(--panel);color:var(--muted);font:500 16px/1 var(--font-body);cursor:pointer;display:none}
+.stage.riff-atlas-on .riff-atlas-grip{display:block}
+.riff-atlas-grip:hover{color:var(--fg);background:var(--bg)}
+@media (max-width:900px){ .riff-atlas-grip, .riff-atlas-key2{display:none !important} }
+
+/* ---------- keys: each kind of atlas has its own symbols ---------- */
+.riff-atlas-stop .n.shape-square, .riff-atlas-mark .n.shape-square, .riff-atlas-board .node .n.shape-square, .riff-atlas-key2 .n.shape-square, .riff-atlas-pkey .n.shape-square{border-radius:4px}
+.n.shape-diamond{border-radius:0 !important;clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%);font-size:9.5px !important}
+.n.shape-hexagon{border-radius:0 !important;clip-path:polygon(26% 4%, 74% 4%, 100% 50%, 74% 96%, 26% 96%, 0 50%)}
+.n.shape-triangle{border-radius:0 !important;clip-path:polygon(50% 0, 100% 92%, 0 92%);align-items:end !important;padding-bottom:3px;box-sizing:border-box;font-size:9.5px !important}
+/* A killing wears the same mark in every key: a drop, used for nothing else. */
+.n.shape-drop{border-radius:0 !important;clip-path:polygon(50.0% 0.0%, 79.7% 41.9%, 84.0% 49.6%, 86.2% 58.2%, 86.3% 67.1%, 84.2% 75.7%, 80.2% 83.5%, 74.3% 90.2%, 67.1% 95.3%, 58.8% 98.4%, 50.0% 99.5%, 41.2% 98.4%, 32.9% 95.3%, 25.7% 90.2%, 19.8% 83.5%, 15.8% 75.7%, 13.7% 67.1%, 13.8% 58.2%, 16.0% 49.6%, 20.3% 41.9%);align-items:end !important;padding-bottom:4px;box-sizing:border-box;font-size:9.5px !important}
+.n.shape-burst{border-radius:0 !important;clip-path:polygon(50% 0, 62% 19%, 85% 15%, 81% 38%, 100% 50%, 81% 62%, 85% 85%, 62% 81%, 50% 100%, 38% 81%, 15% 85%, 19% 62%, 0 50%, 19% 38%, 15% 15%, 38% 19%);font-size:9.5px !important}
+.riff-atlas-stop .n.shape-ring, .riff-atlas-mark .n.shape-ring, .riff-atlas-board .node .n.shape-ring, .riff-atlas-key2 .n.shape-ring, .riff-atlas-pkey .n.shape-ring{background:#fff;color:var(--atlas, var(--node));box-shadow:inset 0 0 0 2.5px var(--atlas, var(--node))}
+.riff-atlas-board .node .n.shape-ring{color:var(--node);box-shadow:inset 0 0 0 2.5px var(--node)}
+.riff-atlas-mark .n.shape-diamond, .riff-atlas-mark .n.shape-triangle, .riff-atlas-mark .n.shape-drop, .riff-atlas-mark .n.shape-burst, .riff-atlas-mark .n.shape-hexagon{width:26px;height:26px;left:-13px;top:-13px}
+.riff-atlas-mark.shaped{filter:drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 2px 3px rgba(22,34,47,.28))}
+.riff-atlas-mark.shaped .n{box-shadow:none}
+.riff-atlas-mark.shaped .n.shape-ring{box-shadow:inset 0 0 0 2.5px var(--atlas)}
+.riff-atlas-key2 .n{flex:none;display:block;width:14px;height:14px;margin:1px 4px 0 4px;border-radius:50%;background:var(--atlas)}
+
+/* the same key inside the reading pane, for phones, where the map has no room for it */
+.riff-atlas-pkey{display:none}
+@media (max-width:900px){ .riff-atlas-pkey{display:flex;flex-wrap:wrap;gap:8px 16px;margin:0 0 4px} }
+.riff-atlas-pkey .pk{display:inline-flex;align-items:center;gap:8px;font:400 13px/1.4 var(--font-body);color:var(--muted)}
+.riff-atlas-pkey .n{flex:none;display:block;width:14px;height:14px;border-radius:50%;background:var(--atlas);padding:0 !important}
+.riff-atlas-head .riff-atlas-pkey{margin:8px 0 0}
+
+/* ---------- the reading pane: resize by its edge, dock on either side ---------- */
+.riff-atlas-grip{cursor:col-resize;touch-action:none}
+.riff-atlas-grip::before{content:"";position:absolute;left:9px;top:18px;bottom:18px;width:3px;border-radius:2px;background:var(--line)}
+.riff-atlas-grip:hover::before{background:var(--muted)}
+.riff-atlas-swap{position:absolute;z-index:6;right:0;top:calc(50% + 34px);width:22px;height:26px;padding:0;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);
+  color:var(--muted);font:500 12px/1 var(--font-body);cursor:pointer;display:none}
+.stage.riff-atlas-on .riff-atlas-swap{display:block}
+.riff-atlas-swap:hover{color:var(--fg);background:var(--bg)}
+.app.riff-left .panel{order:-1;border-left:0;border-right:1px solid var(--line)}
+.app.riff-left .riff-atlas-grip, .app.riff-left .riff-atlas-swap{right:auto;left:0;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0}
+.riff-atlas-listen{align-self:flex-start}
+@media (max-width:900px){ .riff-atlas-swap{display:none !important} }
+.riff-atlas-key2 .hd::after{content:" \2212";font-weight:400}
+.riff-atlas-key2.shut .hd::after{content:" +"}
+.riff-atlas-key2.shut .hd{margin:0}
+.riff-atlas-key2 .hd:hover{color:var(--fg)}
+/* on the photo looks the sea is dark, so a story's lines are drawn light with a dark edge */
+.riff-atlas-plate.dotted{stroke-width:4.5;stroke-dasharray:.1 10}
+
+/* ---------- a stop's own plate: its lines, its hunches, and key rows that arrive as the map changes ---------- */
+.riff-atlas-wire.hunch{stroke:#6b7480;stroke-width:2;stroke-dasharray:9 7;stroke-linecap:butt;opacity:.95}
+.stage.riff-sat .riff-atlas-wire.hunch{stroke:#e8ecf1;filter:drop-shadow(0 0 1.5px rgba(10,20,40,.95))}
+.riff-atlas-mark.ghost.hunch .n{left:-10px;top:-10px;width:20px;height:20px;box-sizing:border-box;background:#fff;color:#4d5661;border:2px dashed #6b7480;box-shadow:0 2px 8px rgba(22,34,47,.3);font:700 11px/1 var(--font-body)}
+.riff-atlas-key2 i.hunch{border-top:2px dashed #6b7480}
+.riff-atlas-key2 .row.here .t{font-weight:600}
+.riff-atlas-key2 .row.in{animation:riff-key-in .34s cubic-bezier(.2,.7,.2,1) both}
+@keyframes riff-key-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ .riff-atlas-key2 .row.in{animation:none} }
+.riff-atlas-plate.under{stroke:#fff;stroke-width:6;filter:drop-shadow(0 1px 2px rgba(22,34,47,.35))}
+.riff-atlas-plate.under.dotted{stroke-width:8}
+.riff-atlas-plate.under.route{stroke-width:5.5}
+.riff-atlas-key2 .drawn{display:block;font-size:11px;font-style:italic;color:var(--muted);margin-top:1px}
+
+/* ---------- shaded regions in the key ---------- */
+.riff-atlas-key2 i.region{width:16px;height:12px;margin:3px 3px 0 3px;border:0;border-radius:3px;box-shadow:0 0 0 1px rgba(22,34,47,.18)}
+.riff-atlas-key2 .name{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.riff-atlas-key2 .name::after{content:" \203A";color:var(--muted)}
+.riff-atlas-key2 .name[aria-expanded="true"]::after{content:" \2212"}
+.riff-atlas-key2 .name:hover{text-decoration:underline;text-underline-offset:2px}
+.riff-atlas-key2 .more{display:block;margin-top:2px}
+.riff-atlas-key2 .more .claim{display:block;font-size:11.5px;line-height:1.4;color:var(--fg)}
+.n.shape-pentagon{border-radius:0 !important;clip-path:polygon(50% 0, 100% 38%, 81% 100%, 19% 100%, 0 38%);font-size:9.5px !important}
+.riff-atlas-mark .n.shape-pentagon{width:26px;height:26px;left:-13px;top:-13px}
+
+/* a bucket's label on the shelf: quiet, and it travels with its first book */
+.riff-atlas-shelf .riff-atlas-case{margin:14px 2px 2px;break-after:avoid}
+.riff-atlas-shelf .riff-atlas-case:first-child{margin-top:0}
+
+/* ---------- connections: the front page, the chain, the lights on the globe ---------- */
+.stage.riff-atlas-on .riff-beacons{opacity:0;pointer-events:none}          /* the explore layer's pins belong to no story, so they wait behind "Explore the whole globe" */
+.riff-chain-box{display:flex;flex-direction:column;gap:14px}
+.riff-chain-pick{display:grid;gap:8px}
+.riff-chain-field{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center}
+.riff-chain-field label{font-size:13px;color:var(--muted)}
+.riff-chain-field input{width:100%;box-sizing:border-box;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:14px;text-overflow:ellipsis}
+.riff-chain-field input:focus-visible{outline:2px solid var(--route);outline-offset:1px}
+.riff-chain-field ul{position:absolute;z-index:9;left:44px;right:0;top:44px;margin:0;padding:4px;list-style:none;max-height:280px;overflow:auto;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:0 14px 34px rgba(22,34,47,.2)}
+.riff-chain-field ul[hidden]{display:none}
+.riff-chain-field li{display:grid;gap:2px;padding:8px 10px;border-radius:8px;cursor:pointer;font-size:14px;line-height:1.3}
+.riff-chain-field li b{font-weight:500}
+.riff-chain-field li span{font-size:12px;color:var(--muted)}
+.riff-chain-field li:hover, .riff-chain-field li[aria-selected="true"]{background:var(--chip-hover)}
+.riff-chain-field li.none{color:var(--muted);cursor:default;background:none}
+.riff-chain-sum{margin:0;font-size:14px;line-height:1.5;color:var(--muted);text-wrap:pretty}
+.riff-atlas-key:disabled{opacity:.4;cursor:default;transform:none}
+.riff-atlas-head.shelf{margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
+.riff-atlas-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.riff-atlas-chips button{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--muted);font:500 13px/1 var(--font-body);cursor:pointer;transition:background-color .12s ease-out,color .12s ease-out}
+.riff-atlas-chips button:hover{background:var(--chip-hover);color:var(--fg)}
+.riff-atlas-chips button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.riff-atlas-shelf.rows{display:flex;flex-direction:column;gap:2px}
+.riff-atlas-row{display:grid;grid-template-columns:4px minmax(0,1fr);gap:4px 12px;align-items:start;width:100%;text-align:left;padding:10px 10px 10px 6px;border:0;border-radius:10px;background:none;color:var(--fg);cursor:pointer;transition:background-color .12s ease-out}
+.riff-atlas-row:hover{background:var(--chip-hover)}
+.riff-atlas-row:focus-visible{outline:2px solid var(--route);outline-offset:-2px}
+.riff-atlas-row .spine{align-self:stretch;border-radius:2px;background:var(--atlas)}
+.riff-atlas-row .main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;min-width:0}
+.riff-atlas-row .wh{grid-column:1 / -1}
+.riff-atlas-row .nm{font:600 15px/1.25 var(--font-display)}
+.riff-atlas-row .wh{font-size:13px;line-height:1.45;color:var(--muted);text-wrap:pretty}
+.riff-atlas-row .span{font:500 12px/1.6 var(--font-mono);color:var(--muted);white-space:nowrap}
+/* the chain, read top to bottom */
+.riff-chain{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column}
+.riff-chain .event .more{display:grid;gap:10px;padding:2px 10px 12px 44px}
+.riff-chain .event.now > .riff-atlas-stop{background:var(--chip)}
+.riff-chain .why{margin:0;font-size:14px;line-height:1.5;text-wrap:pretty}
+.riff-chain .cites{margin:0;font-size:12px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.riff-chain .joint{position:relative;display:grid;gap:6px;margin:2px 0 2px 20px;padding:8px 10px 10px 24px;border-left:3px solid var(--chain)}
+.riff-chain .joint.via-hunch{border-left:3px dotted var(--faint)}
+.riff-chain .joint.via-story{border-left:2px solid var(--line)}
+.riff-chain .joint .tag{margin:0;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.riff-chain .joint .tag b{font-weight:600;color:var(--fg)}
+.riff-chain .joint.via-proven .tag b{color:var(--chain)}
+.riff-chain .joint .tag i{display:none}
+.riff-chain .joint .riff-hunch-tag{display:none}                           /* the joint's own tag already says it */
+:root{--chain:#4a4cd0}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){--chain:#a9acff} } :root[data-theme="dark"]{--chain:#a9acff}
+/* on the globe */
+.riff-chain-wire{fill:none;stroke:#4a4cd0;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff)}
+.riff-chain-wire.hunch{stroke:#4d5a68;stroke-width:3;stroke-dasharray:.5 8}
+.riff-chain-wire.story{stroke:#fff;stroke-width:2;opacity:.95;filter:drop-shadow(0 0 1px rgba(22,34,47,.7))}
+.riff-chain-wire.dim{opacity:.35}
+.riff-atlas-mark.end:not(.behind) .riff-atlas-tag{opacity:1;visibility:visible}
+.riff-chain-tip{position:absolute;left:0;top:0;z-index:8;display:grid;gap:2px;max-width:256px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--tag-bg);box-shadow:0 8px 22px rgba(22,34,47,.18);font-size:13px;line-height:1.35;pointer-events:none}
+.riff-chain-tip[hidden]{display:none}
+.riff-chain-tip b{font-weight:600}
+.riff-chain-tip span{font-size:12px;color:var(--muted)}
+i.chain-proven, i.chain-hunch, i.chain-story{display:inline-block;flex:none;width:18px;height:0;border-top:3px solid var(--chain)}
+i.chain-hunch{border-top:3px dotted var(--muted)}
+i.chain-story{border-top:2px solid var(--faint)}
+.riff-chain .event .more .riff-atlas-step{justify-self:start}
+/* on a phone the globe stays pinned while the story scrolls under it: a map you cannot see is no use to the words */
+@media (max-width:860px){
+  .app:has(.stage.riff-atlas-on){display:block}
+  .stage.riff-atlas-on{position:sticky;top:0;z-index:5;height:42svh;min-height:280px;border-bottom:1px solid var(--line)}
+  .riff-chain .event, .riff-chain .joint{scroll-margin-top:calc(max(42svh, 280px) + 12px)}
+  .riff-atlas-mark .riff-atlas-tag{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+}
+@media (max-width:860px){ .stage.riff-atlas-on .scale{display:none} }     /* it sits under the Globe / Flow chart pill there */
+.stage:has(.riff-atlas-mark.now) .riff-atlas-mark.end:not(.now):not(:hover):not(:focus-visible) .riff-atlas-tag{opacity:0;visibility:hidden}   /* one event open: one name on the map */
+
+/* ---------- the rabbit hole: doors out of every event, and the trail you have left ---------- */
+.riff-door-q{margin:0 0 6px;padding:0 4px 0 26px;font-size:13px;line-height:1.5;color:var(--muted);text-wrap:pretty}
+.riff-door-q b{font-weight:600;color:var(--fg)}
+.riff-chain .riff-door-q{padding:0;margin:0}
+.riff-hole{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:var(--chip)}
+.riff-hole p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.riff-hole .sum{color:var(--fg);font-weight:500}
+.riff-hole .linkbtn{font-size:inherit}
+.riff-hole-wire{fill:none;stroke:#fff;stroke-width:2.5;stroke-dasharray:1 6;stroke-linecap:round;filter:drop-shadow(0 0 1px rgba(16,24,34,.9)) drop-shadow(0 0 1px rgba(16,24,34,.7))}
+.riff-chain-wire.named{stroke-width:2;opacity:.95}
+.riff-chain .joint.via-named{border-left:2px solid color-mix(in srgb,var(--chain) 55%,transparent)}
+i.chain-named{display:inline-block;flex:none;width:18px;height:0;border-top:2px solid color-mix(in srgb,var(--chain) 60%,transparent)}
+.riff-atlas-key2 .row > i.hole, .riff-atlas-legend .row > i.hole{border-top:3px dotted var(--muted);height:0;background:none}
+.riff-chain .why .linkbtn, .riff-hole .linkbtn{display:inline;white-space:normal;text-align:left}
+/* story colours are picked for light paper; as small text on a dark page they need lifting to stay readable */
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) :is(.riff-atlas-kick, .riff-atlas-book .span){color:color-mix(in srgb,var(--atlas) 48%,#fff)} }
+:root[data-theme="dark"] :is(.riff-atlas-kick, .riff-atlas-book .span){color:color-mix(in srgb,var(--atlas) 48%,#fff)}
+.brand{z-index:4}
+
+/* ---------- after the design audit, 2026-12-21 ---------- */
+i.chain-gap{display:inline-block;flex:none;width:18px;height:3px;background:linear-gradient(90deg,var(--faint) 0 3px,transparent 3px 15px,var(--faint) 15px 18px)}
+.riff-atlas-on .scale{display:none}
+.riff-no-today .clabels{display:none}
+.riff-atlas-mark.later{visibility:hidden}
+.riff-atlas-mark.ghost.named .riff-atlas-tag{opacity:1;visibility:visible}
+.riff-atlas-year{position:absolute;z-index:4;left:20px;bottom:14px;pointer-events:none;font:600 clamp(44px,7vw,88px)/1 var(--font-display);letter-spacing:-.03em;color:var(--fg);text-shadow:0 0 18px var(--bg),0 0 6px var(--bg)}
+.riff-atlas-year.long{font-size:clamp(20px,2.4vw,30px);letter-spacing:-.015em;line-height:1.15;max-width:min(300px,38%);bottom:22px}
+.riff-atlas-year.in{animation:riff-year .5s cubic-bezier(.2,.7,.2,1)}
+@keyframes riff-year{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.riff-atlas-year.in{animation:none}}
+@media (max-width:860px){.riff-atlas-year{left:12px;bottom:60px;font-size:34px}.riff-atlas-year.long{font-size:17px;max-width:52%;bottom:62px}}
+.riff-chain-way{margin:0;font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty}
+.riff-chain-way .linkbtn{display:inline;min-height:0;height:auto;font-size:inherit;color:var(--fg);text-align:left;text-decoration-color:var(--line)}
+.riff-chain-box > h3.label{margin-top:14px}
+.riff-atlas-nav.tour{position:sticky;bottom:0;padding:12px 0 14px;background:linear-gradient(to top,var(--panel) 78%,transparent)}
+.riff-door-q .linkbtn.in{display:inline;font-size:inherit;font-weight:600;color:var(--fg);text-align:left;text-decoration-color:var(--chain);text-decoration-thickness:1.5px}
+.riff-chain li.event{scroll-margin-top:16px}
+@media (max-width:860px){.riff-chain li.event{scroll-margin-top:calc(42svh + 12px)}}
+@media (prefers-color-scheme:dark){ :root:not([data-theme="light"]) .riff-atlas-board .lane:not(.both){color:color-mix(in srgb,var(--lane,var(--atlas)) 48%,#fff)} }
+:root[data-theme="dark"] .riff-atlas-board .lane:not(.both){color:color-mix(in srgb,var(--lane,var(--atlas)) 48%,#fff)}
+.riff-atlas-mark.quiet:not(:hover):not(:focus-visible) .riff-atlas-tag{opacity:0 !important;visibility:hidden !important}
+.riff-atlas-mark.behind .riff-atlas-tag, .riff-atlas-from.behind .riff-atlas-tag, .riff-atlas-from.quiet .riff-atlas-tag{opacity:0 !important;visibility:hidden !important}      /* a name never outlives its dot */
+.riff-atlas-key2 i.chain-gap{width:18px;height:2px;margin-top:9px;border:0;background:linear-gradient(90deg,var(--faint) 0 3px,transparent 3px 15px,var(--faint) 15px 18px)}
+.riff-atlas-nav.tour .riff-atlas-step{flex:none;white-space:nowrap}
+/* a mark is pinned to the globe: it moves with it, never after it */
+button.riff-atlas-mark.riff-atlas-mark, .riff-atlas-from{transition:background .12s, color .12s}
+@media (max-width:860px){.riff-atlas-year.long{display:none}}      /* the same words stand right under the globe on a phone */
+/* names in an atlas's own color stay readable on dark */
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .riff-atlas-board .node.other .nm, :root:not([data-theme="light"]) .riff-atlas-board .why:not(.hunch), :root:not([data-theme="light"]) .riff-atlas-board .whycard:not(.hunch) .hd{color:color-mix(in srgb,var(--node) 48%,#fff)}
+:root:not([data-theme="light"]) .riff-atlas-thread.cross .nm{color:color-mix(in srgb,var(--other) 48%,#fff)}
+}
+:root[data-theme="dark"] .riff-atlas-board .node.other .nm, :root[data-theme="dark"] .riff-atlas-board .why:not(.hunch), :root[data-theme="dark"] .riff-atlas-board .whycard:not(.hunch) .hd{color:color-mix(in srgb,var(--node) 48%,#fff)}
+:root[data-theme="dark"] .riff-atlas-thread.cross .nm{color:color-mix(in srgb,var(--other) 48%,#fff)}
+.riff-atlas-on .zoom{z-index:5}      /* lines pass under the controls */
+
+/* ---------- after the measuring pass, 2026-12-21 ---------- */
+/* every button floats 2px on the one curve, and a press seats it at once */
+.riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):not(.riff-atlas-mark){transition:transform .2s cubic-bezier(.4,0,.2,1), box-shadow .2s cubic-bezier(.4,0,.2,1), background-color .12s, border-color .12s, color .12s}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):not(.riff-atlas-mark):hover{transform:translateY(-2px)}
+  .riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):not(.riff-atlas-mark):hover::after{inset:100% 0 -4px 0}
+  .riff-ui .riff-atlas-key:not(:disabled):hover{box-shadow:0 8px 20px rgba(22,34,47,.22)}
+}
+.riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):not(.riff-atlas-mark):active{transform:none;box-shadow:none;filter:brightness(.94);transition-duration:.07s}
+@media (prefers-reduced-motion:reduce){.riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):not(.riff-atlas-mark){transition:none}}
+/* labels are sentences, and dark enough to read */
+.riff-atlas .label, .riff-atlas h3.label, .riff-look .label{font:600 12.5px/1.35 var(--font-body);letter-spacing:0;text-transform:none;color:var(--muted)}
+.riff-atlas-key2 .hd, .riff-atlas-board .lane{font-size:12px;letter-spacing:0;text-transform:none}
+.riff-atlas-key2 .hd, .riff-atlas-board .lane.both{color:var(--muted)}
+/* a story's own color, pulled toward the ink so its name always reads: darker on light, lighter on dark */
+:root{--lift:#101a26;--lift-by:26%}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--lift:#fff;--lift-by:54%}}
+:root[data-theme="dark"]{--lift:#fff;--lift-by:54%}
+.riff-ui .riff-atlas-thread.cross .nm, .riff-ui .riff-atlas-stop .also{color:color-mix(in srgb,var(--lift) var(--lift-by),var(--other))}
+.riff-atlas-board.riff-ui .node.other .nm, .riff-atlas-board.riff-ui .why:not(.hunch):not(:hover), .riff-atlas-board.riff-ui .whycard:not(.hunch) .hd{color:color-mix(in srgb,var(--lift) var(--lift-by),var(--node))}
+.riff-atlas-board.riff-ui .lane:not(.both){color:color-mix(in srgb,var(--lift) var(--lift-by),var(--lane,var(--atlas)))}
+.riff-atlas .riff-atlas-kick{color:color-mix(in srgb,var(--lift) var(--lift-by),var(--atlas))}
+/* fields have an edge you can see; the ring around what has focus is the chain's blue */
+.riff-chain-field input{border-color:color-mix(in srgb,var(--fg) 46%,var(--bg))}
+.riff-atlas-on :focus-visible{outline-color:var(--chain)}
+.riff-atlas-grip:focus-visible, .riff-atlas-swap:focus-visible{outline-offset:-3px}
+#panel.riff-atlas-on{overscroll-behavior:contain}
+.riff-atlas-board .inner{padding-bottom:84px}
+.riff-atlas-board .whycard{scroll-margin:16px 16px 96px}
+@media (max-width:860px){
+  .riff-atlas :is(.riff-atlas-key, .riff-atlas-step, .riff-back, .riff-hunch-go, .riff-hunch button, .riff-atlas-chips button, .riff-seg button), .riff-chain-field input, .riff-atlas-views button{min-height:44px}
+  .riff-atlas-board .why{height:30px;padding:0 11px}
+  .riff-chain-field input{font-size:16px}
+  .riff-atlas a.cite{position:relative}
+  .riff-atlas a.cite::before{content:"";position:absolute;inset:-12px -4px}
+}
+.riff-atlas-key2 .label, .riff-chain-key .label, .riff-atlas-legend .label{font:600 12px/1.3 var(--font-body);letter-spacing:0;text-transform:none;color:var(--muted)}
+.riff-ui .riff-atlas-thread .go{color:color-mix(in srgb,var(--fg) 70%,var(--bg))}
+.riff-atlas-year.mid{font-size:clamp(34px,4.4vw,58px)}      /* 331 BC stays clear of the view switch */
+.riff-atlas-mark .riff-atlas-tag{box-sizing:border-box;max-width:min(300px,calc(var(--stage-w,640px)/2 - 54px));overflow:hidden;text-overflow:ellipsis}      /* the whole title stands in the pane */
+.riff-atlas-mark .riff-atlas-tag{margin-top:var(--tag-dy,0px)}      /* the open stop's name slides a little when the key is in its way */
+
+/* deep atlas colours would sink into the dark reading pane: lift the marks there to a tone that still carries a white number */
+@supports (color:oklch(from red max(l, .53) c h)){
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) :is(.riff-atlas-stop .n:not(.shape-ring), .riff-atlas-key2 .n:not(.shape-ring), .riff-atlas-pkey .n:not(.shape-ring), .riff-atlas-row .spine){background:oklch(from var(--atlas) max(l, .53) c h)}
+:root:not([data-theme="light"]) .riff-atlas-board .node .n:not(.shape-ring){background:oklch(from var(--node) max(l, .53) c h)}
+}
+:root[data-theme="dark"] :is(.riff-atlas-stop .n:not(.shape-ring), .riff-atlas-key2 .n:not(.shape-ring), .riff-atlas-pkey .n:not(.shape-ring), .riff-atlas-row .spine){background:oklch(from var(--atlas) max(l, .53) c h)}
+:root[data-theme="dark"] .riff-atlas-board .node .n:not(.shape-ring){background:oklch(from var(--node) max(l, .53) c h)}
+}

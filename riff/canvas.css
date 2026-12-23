@@ -1,0 +1,60 @@
+/* Canvas menu round 1: the controls on the globe, sorted by the question they answer. Every name is riff-cv-*. */
+.riff-cv-bar[hidden],.riff-cv-menu[hidden],.riff-cv-when[hidden],.riff-cv-when .all[hidden]{display:none !important}
+.riff-cv-bar{position:absolute;z-index:9;left:10px;top:64px;display:flex;gap:8px;align-items:center}
+.riff-cv-what,.riff-cv-find input{height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:500 14px/1 var(--font-body);box-shadow:0 1px 2px rgba(22,34,47,.06),0 6px 18px rgba(22,34,47,.10)}
+.riff-cv-what{display:inline-flex;align-items:center;gap:8px;padding:0 14px 0 16px;cursor:pointer;white-space:nowrap}
+.riff-cv-what .dots{display:inline-flex}.riff-cv-what .dots:empty{display:none}
+.riff-cv-what .dots i{width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--bg)}.riff-cv-what .dots i+i{margin-left:-3px}
+.riff-cv-what .chev{width:7px;height:7px;margin:-3px 2px 0 2px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .2s cubic-bezier(.4,0,.2,1)}
+.riff-cv-what[aria-expanded="true"] .chev{transform:translateY(3px) rotate(225deg)}
+.riff-cv-find{width:248px}.riff-cv-find .riff-chain-field{display:block;position:relative;margin:0}
+.riff-cv-find label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.riff-cv-find input{width:100%;box-sizing:border-box;padding:0 16px;font-weight:400}
+.riff-cv-find ul{left:0;right:auto;width:320px;max-width:calc(100vw - 24px)}
+.riff-cv-menu{position:absolute;z-index:10;left:10px;top:112px;width:264px;max-height:calc(100% - 124px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:6px;border-radius:18px;border:1px solid var(--line);background:var(--bg);box-shadow:0 2px 4px rgba(22,34,47,.06),0 16px 40px rgba(22,34,47,.18);animation:riff-cv-in .2s cubic-bezier(.4,0,.2,1)}
+@keyframes riff-cv-in{from{opacity:0;transform:translateY(-4px)}}
+.riff-cv-menu .row{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--fg);font:500 14px/1.2 var(--font-body);text-align:left;cursor:pointer;transition:background-color .12s cubic-bezier(.4,0,.2,1)}
+.riff-cv-menu .row:hover{background:var(--chip)}.riff-cv-menu .row[aria-pressed="true"]{background:var(--chip-hover)}
+.riff-cv-menu .row .nm{flex:1}.riff-cv-menu .row .ct{color:var(--muted);font:500 12px/1 var(--font-mono);font-variant-numeric:tabular-nums}
+.riff-cv-menu .dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--hue)}
+.riff-cv-menu .dot.all{background:none;box-shadow:inset 0 0 0 2px var(--muted)}
+
+.riff-cv-when{position:absolute;z-index:8;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(620px,calc(100% - 24px));box-sizing:border-box;padding:10px 20px 8px;border-radius:18px;border:1px solid var(--line);background:var(--bg);box-shadow:0 1px 2px rgba(22,34,47,.06),0 10px 28px rgba(22,34,47,.12);--hue:var(--fg)}
+.riff-cv-when .top{display:flex;align-items:center;gap:10px;height:24px}
+.riff-cv-when .span{font:600 14px/1 var(--font-body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.riff-cv-when .ct{margin-left:auto;font:400 12.5px/1.2 var(--font-body);color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+.riff-cv-when .all{height:24px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--muted);font:500 12px/1 var(--font-body);cursor:pointer;white-space:nowrap}
+.riff-cv-when .all:hover{background:var(--chip-hover);color:var(--fg)}
+.riff-cv-when .rail{position:relative;display:flex;align-items:flex-end;gap:1px;height:34px;margin-top:4px;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+.riff-cv-when .rail::after{content:'';position:absolute;left:0;right:0;top:-6px;bottom:-6px}
+.riff-cv-when .rail>i{flex:1;min-width:0;border-radius:2px 2px 0 0;background:var(--hue);opacity:.62;transition:height .2s cubic-bezier(.4,0,.2,1),opacity .12s cubic-bezier(.4,0,.2,1)}
+.riff-cv-when .rail>i.off{opacity:.16}
+.riff-cv-when .win{position:absolute;z-index:1;top:-3px;bottom:-1px;border-radius:7px;background:color-mix(in srgb,var(--fg) 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 22%,transparent);cursor:grab}
+.riff-cv-when .win:active{cursor:grabbing}
+.riff-cv-when .knob{position:absolute;top:50%;width:12px;height:26px;margin-top:-13px;border-radius:999px;background:var(--bg);border:1.5px solid var(--fg);box-sizing:border-box;cursor:ew-resize;box-shadow:0 1px 4px rgba(22,34,47,.22);transition:background-color .12s cubic-bezier(.4,0,.2,1)}
+.riff-cv-when .knob:first-child{left:-6px}.riff-cv-when .knob:last-child{right:-6px}
+.riff-cv-when .knob:hover{background:var(--chip-hover)}.riff-cv-when .knob:focus-visible{outline:2px solid var(--route);outline-offset:2px}
+.riff-cv-when .ticks{position:relative;height:16px;margin-top:5px;font:500 11px/16px var(--font-mono);color:var(--muted)}
+.riff-cv-when .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+
+.riff-cv-pin .n{width:16px;height:16px;left:-8px;top:-8px;box-shadow:0 0 0 2.5px #fff,0 2px 8px rgba(22,34,47,.35)}
+.riff-cv-pin .riff-atlas-tag{opacity:1;visibility:visible;max-width:290px;overflow:hidden;text-overflow:ellipsis}
+.riff-cv-pin:hover .riff-atlas-tag{max-width:none}
+.riff-cv-pin{animation:riff-cv-pin .2s cubic-bezier(.4,0,.2,1)}@keyframes riff-cv-pin{from{opacity:0}}
+.riff-cv-pin.out{opacity:0;pointer-events:none;transition:opacity .16s cubic-bezier(.4,0,.2,1) !important}
+.stage.riff-cv-home ~ .panel .riff-atlas > .riff-atlas-head.shelf:first-child{border-top:0;padding-top:0;margin-top:0}
+.riff-cv-wire{fill:none;stroke-width:2;stroke-linecap:round;opacity:.9}
+.riff-cv-what.clock{display:none}
+@media (max-width:860px){
+  .riff-cv-bar{left:8px;top:8px;max-width:calc(100% - 68px)}.riff-cv-what{min-width:0;padding:0 12px 0 14px}.riff-cv-what .nm{overflow:hidden;text-overflow:ellipsis;line-height:1.3}.riff-cv-what.clock{flex:none}.stage.riff-cv-home .brand{display:none}
+  .riff-cv-what,.riff-cv-what.clock{display:inline-flex;height:44px}
+  .riff-cv-menu{left:8px;top:58px;max-height:calc(100% - 66px)}.riff-cv-menu .row{min-height:44px}
+  .riff-cv-menu .riff-cv-find{width:auto;padding:2px 2px 6px}.riff-cv-menu .riff-cv-find input{height:44px;font-size:16px;box-shadow:none}
+  .riff-cv-menu .riff-cv-find ul{position:static;width:auto;max-width:none;max-height:none;margin-top:6px;border:0;box-shadow:none;padding:0}
+  .riff-cv-menu:has(.riff-cv-find ul:not([hidden])) .row{display:none}
+  .riff-cv-pin .riff-atlas-tag{max-width:170px}
+  .riff-cv-when{display:none;bottom:8px;padding:8px 20px 6px}.riff-cv-when.open{display:block}.riff-cv-when .span{display:none}.riff-cv-when .ct{margin-left:0;order:-1;text-align:left;flex:1}
+  .riff-cv-when .knob{width:16px;height:32px;margin-top:-16px}.riff-cv-when .knob:first-child{left:-8px}.riff-cv-when .knob:last-child{right:-8px}
+  .riff-cv-when .ticks span:nth-child(2){display:none}
+}
+@media (prefers-reduced-motion:reduce){.riff-cv-menu,.riff-cv-pin{animation:none}.riff-cv-when .rail>i,.riff-cv-what .chev{transition:none}}
