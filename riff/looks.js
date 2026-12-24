@@ -1,7 +1,9 @@
 (function(){
   const g = window.__gce; if (!g || !g.earthMat || !g.tex) return;
-  const KEY = 'atlas-look', LG = window.__lang || {say:k => k}, LOOKS = [['drawn', () => LG.say('Drawn')], ['sat', () => LG.say('Satellite')], ['relief', () => LG.say('Relief')]];
+  const KEY = 'gce-atlobe-look', OLD = 'gce-riff-map', LG = window.__lang || {say:k => k}, LOOKS = [['drawn', () => LG.say('Drawn')], ['sat', () => LG.say('Satellite')], ['relief', () => LG.say('Relief')]];
   let look = 'drawn'; try { const v = localStorage.getItem(KEY); if (LOOKS.some(l => l[0] === v)) look = v; } catch (e){}
+  let unasked = false; try { if (look !== 'sat' && localStorage.getItem(OLD) === '"sat"'){ unasked = true; localStorage.setItem(OLD, '"drawn"'); } } catch (e){}
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.riff-seg')) unasked = false; }, true);
   let manifest = null, deep = 4, satTex = null, reliefTex = null, busy = false, failed = false; const live = new Set();
   const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
   const getManifest = () => manifest || (manifest = fetch('sat/manifest.json').then(r => { if (!r.ok) throw new Error('manifest'); return r.json(); })
@@ -88,9 +90,9 @@
   let topZ = 0;
   function restack(){ const lv = topZ; for (const p of patches.values()){ let hide = false; for (let z = p.z - 1; !hide && z >= lv && lv; z--) hide = patches.has(p.mode + '/' + z + '/' + (p.x >> (p.z - z)) + '_' + (p.y >> (p.z - z))); p.mesh.visible = !hide; } }
   function dropTiles(){ gen++; queue = []; wanted = new Set(); plannedKey = '';  for (const k of [...patches.keys()]) dropPatch(k); }
-  function level(v = g.view){
+  function level(v = g.view, end = deepest()){
     const want = g.stage.clientHeight*Math.min(devicePixelRatio || 1, 2)/(Math.max(v.dist - 1, .01)*g.camera.fov);
-    const end = deepest(); for (let z = 1; z < end; z++) if (1024*(2 << z)/360*1.5 >= want) return z;
+    for (let z = 1; z < end; z++) if (1024*(2 << z)/360*1.5 >= want) return z;
     return end;
   }
   const ghostCam = g.camera.clone(), ghostGlobe = new THREE.Object3D();
@@ -145,13 +147,16 @@
     for (const t of list){ const p = patches.get(t.key); if (p) p.used = ++clock; }
     queue = list.filter(t => !patches.has(t.key) && !loading.has(t.key)); pump(m);
   }
+  let over = {z:0, keys:[]}, overKey = '', overAt = 0;
+  function cover(v){ const z = level(v, window.__detail.deepest), span = 180/(1 << z), cols = 2 << z, rows = 1 << z, got = new Set(); stand(v); for (let iy = -4; iy <= 4; iy++) for (let ix = -6; ix <= 6; ix++){ const h = under(ix/6, iy/4); if (h) got.add(z + '/' + Math.min(cols - 1, Math.floor((h[0] + 180)/span)) + '_' + Math.min(rows - 1, Math.floor((90 - h[1])/span))); }
+    if (z < 3) for (const t of slivers(z)) got.add(t.key.slice(6)); return {z, keys:[...got]}; }
   let themed = 0; const retheme = () => { themed++; };
   new MutationObserver(retheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']}); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
   let seenKey = '', seenAt = 0, plannedKey = '', flight = null, lastPlan = 0, matSig = '';
   let laid = g.earthMat.map;
   function tick(now){
     requestAnimationFrame(tick);
-    const base = g.earthMat.map; if (!busy && base !== laid){ laid = base; const is = base === g.tex ? 'drawn' : base === reliefTex ? 'relief' : 'sat'; if (is !== look){ look = is; try { localStorage.setItem(KEY, is); } catch (e){} if (is === 'sat') satTex = base; dropTiles(); show(base, is); paint(); } }
+    const base = g.earthMat.map; if (unasked && base !== laid && base !== g.tex){ unasked = false; show(laid, look); } else if (!busy && base !== laid){ laid = base; const is = base === g.tex ? 'drawn' : base === reliefTex ? 'relief' : 'sat'; if (is !== look){ look = is; try { localStorage.setItem(KEY, is); } catch (e){} if (is === 'sat') satTex = base; dropTiles(); show(base, is); paint(); } }
     const v = g.view, lv = level(), on = !failed && lv >= least(), air = hasAnim && g.anim;
     if (tileGroup) tileGroup.visible = on;
     if (lv !== topZ){ topZ = lv; restack(); }
@@ -162,6 +167,7 @@
     if (sig !== matSig){ matSig = sig; if (patches.size){ dropTiles(); plannedKey = ''; } }
     const k = look + '|' + v.lat.toFixed(3) + '|' + v.lon.toFixed(3) + '|' + v.dist.toFixed(3) + '|' + g.stage.clientWidth + 'x' + g.stage.clientHeight;
     if (k !== seenKey){ seenKey = k; seenAt = now; }
+    if (look !== 'drawn' && window.__detail && !air && k !== overKey && (now - seenAt > 140 || now - overAt > 400)){ overKey = k; overAt = now; over = cover(v); }
     if (on && k !== plannedKey && (now - seenAt > 140 || (now - lastPlan > 160 && !air))){ plannedKey = k; lastPlan = now; plan(v); }
   }
   requestAnimationFrame(tick);
@@ -199,6 +205,7 @@
   }
   window.addEventListener('atlobe:lang', paint);
   window.__looks = {picker, set: v => { look = v; return apply(); }, get: () => look,
+    over: () => look === 'drawn' ? null : over,
     tiles: () => ({level: level(), shown: [...patches.keys()], loading: loading.size, inkMs: Math.round(inkMs), drawnMs: Math.round(drawnMs)})};
   if (look !== 'drawn') apply();
 })();

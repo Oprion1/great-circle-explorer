@@ -112,22 +112,10 @@
 .riff-atlas-because b{font-weight:600}
 .riff-atlas-because .cite{display:block;width:fit-content;margin-top:4px}
 .riff-atlas-threads .riff-atlas-because{margin:-2px 0 6px 0}
-.riff-atlas-ramp{margin:0 0 10px 34px;display:flex;flex-direction:column;gap:6px;padding-left:12px;border-left:2px solid var(--other)}
-.riff-atlas-ramp .riff-atlas-because{margin:0;background:color-mix(in srgb, var(--other) 6%, transparent)}
-.riff-atlas-rampbtn{display:flex;align-items:flex-start;gap:10px;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;
-  border:1px solid color-mix(in srgb, var(--other) 35%, var(--line));background:var(--bg);text-align:left;cursor:pointer;
-  transition:transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .16s ease-out}
-.riff-atlas-rampbtn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(22,34,47,.08)}
-.riff-atlas-rampbtn .dot{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--other)}
-.riff-atlas-rampbtn .main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.riff-atlas-rampbtn .nm{font-size:13.5px;font-weight:600;line-height:1.35;color:var(--other)}
-.riff-atlas-rampbtn .wh{font-size:12px;line-height:1.4;color:var(--muted)}
-.riff-atlas-rampbtn .go{flex:none;color:var(--muted)}
 .riff-atlas-wire{fill:none;stroke:var(--atlas);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;opacity:.9;filter:drop-shadow(0 0 2px rgba(255,255,255,.9))}
 .riff-atlas-wire.cross{stroke:var(--other)}
 .riff-atlas-mark.ghost .n{left:-7px;top:-7px;width:14px;height:14px;background:#fff;box-shadow:0 0 0 3px var(--other), 0 2px 8px rgba(22,34,47,.3)}
 .riff-atlas-mark.ghost:hover .riff-atlas-tag, .riff-atlas-mark.ghost:focus-visible .riff-atlas-tag{opacity:1;visibility:visible}
-@media (prefers-reduced-motion: reduce){ .riff-atlas-rampbtn{transition:none} }
 .riff-atlas-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .riff-atlas-views{position:absolute;z-index:7;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;gap:2px;padding:4px;
   border-radius:999px;background:var(--tag-bg);border:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(22,34,47,.10)}
@@ -153,7 +141,6 @@
 .riff-atlas-board .node:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(22,34,47,.10);border-color:color-mix(in srgb, var(--node) 45%, var(--line))}
 .riff-atlas-board .node .n{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--node);color:#fff;font:600 10.5px/1 var(--font-mono)}
 .riff-atlas-board .node.other .n{width:10px;height:10px;margin:5px 5px 0 5px}
-.riff-atlas-board .node.both{box-shadow:inset 3px 0 0 var(--node), inset -3px 0 0 var(--other), 0 1px 2px rgba(22,34,47,.05)}
 .riff-atlas-board .node .main{display:flex;flex-direction:column;gap:1px;min-width:0}
 .riff-atlas-board .node .nm{font-size:12.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .riff-atlas-board .node .wh{font-size:11px;line-height:1.3;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

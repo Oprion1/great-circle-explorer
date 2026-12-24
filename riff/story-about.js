@@ -59,7 +59,11 @@
   const source = (names, ...lines) => { const li = mk('li'), b = mk('p', 'nm'); names.forEach(([t, h], i) => { if (i) b.append(' \u00b7 '); b.append(link(t, h)); }); li.append(b, ...lines.map(l => typeof l === 'string' ? mk('p', null, l) : l)); return li; };
   const list = (...items) => { const ul = mk('ul', 'riff-ab-src'); ul.append(...items); return ul; };
   const asks = (...rows) => { const ul = mk('ul', 'riff-ab-asks'); for (const [names, what] of rows){ const li = mk('li'); li.append(mk('b', null, names.join(' \u00b7 ')), mk('span', null, what)); ul.append(li); } return ul; };
+  const jobs = (...lines) => { const ul = mk('ul', 'riff-ab-jobs'); ul.append(...lines.map(l => mk('li', null, l))); return ul; };
   const under1 = (fn, text, href) => { const n = {licence:link(text, href)}; return woven(fn(G.marks(n)), n); };
+
+  const land = c => { const l = TL.get(); if (l === 'en' && c === 'CD') return 'DR Congo'; try { return new Intl.DisplayNames([l, 'en'], {type:'region'}).of(c); } catch (e){ return c; } };
+  const names = (...bits) => { const p = mk('p'); p.append(...bits); return p; }, terms = {odbl:() => link('ODbL 1.0', 'https://opendatacommons.org/licenses/odbl/1-0/'), osm:() => link('OpenStreetMap', 'https://www.openstreetmap.org/copyright')};
 
   function about(){
     const D = window.ATLAS_DATA, A = window.__dots && window.__dots.about, facts = mk('ul', 'riff-about-list'), num = n => n.toLocaleString([document.documentElement.lang || 'en', 'en']);
@@ -68,6 +72,10 @@
     return [head(TL.say('About Atlobe'), TL.say('A globe you can read. Pick a city, a river, a range or a country and see what happened there, or pick a topic and watch where its stories fall.')), facts,
       part(TL.say('What it knows about you'), mk('p', 'riff-ab-say', TL.say('There is no account and no tracking code. What you have read and your settings stay in this browser.')), mk('p', 'riff-ab-say', TL.say('What you open has to be fetched. Each of these sees that request, as any website you visit does:')),
         asks([['Wikipedia', 'Wikimedia'], TL.say('Articles and their pictures')], [['Wikidata'], TL.say('Which article belongs to a place')], [['OpenFreeMap', 'Amazon S3'], TL.say('The map in view')], [['Google Fonts', 'cdnjs'], TL.say('Typefaces and libraries')], [['GitHub'], TL.say('This page itself')])),
+      part(TL.say('Made by'), mk('p', 'riff-ab-say riff-ab-first', TL.say('People all over the world write Wikipedia, draw OpenStreetMap and look after Wikidata. Without them there would be nothing here to read.')),
+        mk('p', 'riff-ab-say', TL.say('Claude agents wrote the code and the story cards, each with one job:')),
+        jobs(TL.say('The map, from far away to close up'), TL.say('Reading an article beside the map'), TL.say('The menu and the dots'), TL.say('The menus in other languages'), TL.say('Matching places to their articles'), TL.say('The wording and the flow charts'), TL.say('The stories, from Wikipedia’s articles'), TL.say('Checking it all for mistakes'), TL.say('Getting it ready to publish')),
+        mk('p', 'riff-ab-say', TL.say('Wikipedia, OpenStreetMap, Wikidata and Anthropic did not make Atlobe and do not endorse it.'))),
       part(TL.say('Words and facts'), list(
         source([['Wikipedia', 'https://en.wikipedia.org/']], under1(m => TL.say('Articles, and the shortened text in the longer stories, by Wikipedia’s authors under {licence}. Text taken from Wikipedia is shared here under the same licence.', m), 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'), ...(date ? [TL.say('The places on the map come from English Wikipedia as it was on {date}.', {date})] : [])),
         source([['Wikimedia', 'https://commons.wikimedia.org/']], TL.say('Pictures in articles, fetched as you read. Each keeps its own licence.')),
@@ -80,11 +88,17 @@
         source([['Terrain Tiles', 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md']], TL.say('Hills and sea floor on the drawn map. Its own sources are listed there.')),
         source([['Natural Earth', 'https://www.naturalearthdata.com/']], TL.say('Coastlines, borders, rivers and ranges, in the public domain.')),
         source([['us-atlas', 'https://github.com/topojson/us-atlas']], TL.say('US states, under the {licence} licence.', {licence:'ISC'})),
+        source([['geoBoundaries', 'https://www.geoboundaries.org/']], names(link('Runfola et al., 2020', 'https://doi.org/10.1371/journal.pone.0231866')),
+          names(land('NP') + ': Survey Department of Nepal, ', link('CC BY 3.0 IGO', 'https://creativecommons.org/licenses/by/3.0/igo/')),
+          names(land('CD') + ' \u00b7 ' + land('MA') + ': ', terms.osm(), ', ', terms.odbl()),
+          names(land('GH') + ': ', terms.osm(), ', ', link('CC BY-SA 2.0', 'https://creativecommons.org/licenses/by-sa/2.0/'), ' \u00b7 ', terms.odbl()),
+          TL.say('The shapes made from these are shared here under the same licences.')),
         source([['NASA Earth Observatory', 'https://visibleearth.nasa.gov/']], TL.say('Satellite pictures: Blue Marble Next Generation and Black Marble 2016. NASA does not endorse this project.')))),
       part(TL.say('Type and code'), list(
         source([['Space Grotesk', 'https://fonts.google.com/specimen/Space+Grotesk'], ['Inter', 'https://fonts.google.com/specimen/Inter'], ['IBM Plex Mono', 'https://fonts.google.com/specimen/IBM+Plex+Mono']], under1(m => TL.say('The typefaces, under the {licence}.', m), 'SIL Open Font License', 'https://openfontlicense.org/')),
         source([['three.js', 'https://threejs.org/']], TL.say('Draws the globe, under the {licence} licence.', {licence:'MIT'})),
-        source([['D3', 'https://d3js.org/'], ['TopoJSON', 'https://github.com/topojson/topojson']], TL.say('Shape the map, under the {licence} licence.', {licence:'ISC'}))))];
+        source([['D3', 'https://d3js.org/'], ['TopoJSON', 'https://github.com/topojson/topojson']], TL.say('Shape the map, under the {licence} licence.', {licence:'ISC'})),
+        source([['Unicode CLDR', 'https://cldr.unicode.org/']], names('\u00a9 Unicode, Inc., ', link('Unicode License v3', 'https://www.unicode.org/license.txt')))))];
   }
 
   function setRead(old){

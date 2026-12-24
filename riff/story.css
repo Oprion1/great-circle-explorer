@@ -67,7 +67,8 @@ html .riff-atlas-key2 i.route{border-top-color:var(--ring)}
 .riff-lang p.none{padding-block:7px;color:var(--fg);font-size:14px;overflow-wrap:anywhere}
 .riff-lang p.said{padding:8px 10px 2px;border-top:1px solid var(--line)}
 .riff-lang p.bad{color:var(--fg)}
-@media (max-width:860px){.riff-pop.riff-lang{position:fixed;max-height:min(456px,calc(100vh - 36px));max-height:min(456px,calc(100svh - 36px))}}
+@media (max-width:860px){.riff-pop.riff-lang{position:fixed;max-height:min(456px,calc(100vh - 78px));max-height:min(456px,calc(100svh - 78px))}
+.riff-pop:is(.riff-layers,.riff-lang){top:60px}.riff-pop.riff-layers{width:max-content}html[dir="rtl"] .riff-layers{direction:rtl}}
 @media (pointer:coarse){.riff-lang li{min-height:44px;padding-block:11px}.riff-lang input{height:44px;font-size:16px}}
 html[dir="rtl"] .app{direction:ltr}
 html[dir="rtl"] :is(.panel,.riff-cv-menu,.riff-lang){direction:rtl}

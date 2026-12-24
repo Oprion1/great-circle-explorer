@@ -13,7 +13,34 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   const REDO = [], always = fn => { REDO.push(fn); fn(); };
   const commas = list => list.reduce((a, b) => say('{a}, {b}', {a, b}));
   const slotAt = i => String.fromCharCode(0xE000 + i), weave = (el, text, ...nodes) => { for (const bit of text.split(/([\uE000-\uE0FF])/)) if (bit) el.append(nodes[bit.charCodeAt(0) - 0xE000] || bit); return el; };
-  const asEn = e => { e.lang = 'en'; e.dir = 'ltr'; return e; }, lib = (tag, cls, text) => asEn(mk(tag, cls, text));
+  const TL = window.__lang, MEM = new Map(), OUR = new Set(), HELD = new WeakSet(), QUOTED = /^\u201c([^]*)\u201d$/, tale = {state:'none', code:'en'}, wordsOf = (t, name) => name ? t + '\u0000' + name : t;
+  const known = (t, name) => (tale.state === 'on' && MEM.has(tale.code) && MEM.get(tale.code).get(wordsOf(t, name))) || null, inside = t => { const q = QUOTED.exec(t); return q ? q[1] : t; };
+  const T = t => { const k = known(inside(t)); return !k ? t : QUOTED.test(t) ? '\u201c' + k.s + '\u201d' : k.s; }, speaks = (e, c) => { e.lang = c; e.dir = TL.rtl(c) ? 'rtl' : 'ltr'; return e; };
+  function told(el, texts, paint, quiet){ const o = {el, quiet, wants:texts.filter(Boolean).map(t => Array.isArray(t) ? {t:t[0], name:t[1]} : {t:inside(t)}), paint:() => paint(el)}; OUR.add(o); HELD.add(el); paint(el); return el; }
+  const ours = (el, text, quiet) => { const n = el.firstChild || el.appendChild(document.createTextNode('')); return told(el, [text], () => { const t = T(text); if (n.data !== t) n.data = t; speaks(el, t === text ? 'en' : tale.code); }, quiet); };
+  const lib = (tag, cls, text) => text ? ours(mk(tag, cls, text), text) : speaks(mk(tag, cls), 'en'), inEn = t => speaks(mk('bdi', null, t), 'en');
+  const nameTag = text => told(mk('span', 'riff-atlas-tag', text), [text], e => { const n = e.firstChild, all = [text, ...[...MEM.values()].map(m => (m.get(text) || {}).s)]; if (!n || n.nodeType !== 3 || !all.includes(n.data)) return; const t = T(text); if (n.data !== t) n.data = t; speaks(e, t === text ? 'en' : tale.code); }, true);
+  const MONTH = Object.fromEntries('January February March April May June July August September October November December'.split(' ').map((m, i) => [m, i])), MON = '(' + Object.keys(MONTH).join('|') + ')', POINT = new RegExp(`^(?:${MON} (\\d{1,2}), |(\\d{1,2}) ${MON} |${MON},? )?(AD )?(\\d{1,4})(?: (BCE?|AD|CE))?$`), HALF = new RegExp(`^${MON}(?: (\\d{1,2}))?$`), READ = new Map(), DAYS = new Map();
+  const point = s => { const m = POINT.exec(s); if (!m) return null; const mo = m[1] || m[4] || m[5], d = m[2] || m[3], bc = /^BC/.test(m[8] || ''), ad = !!m[6] || /^(AD|CE)$/.test(m[8] || ''); return (bc && m[6]) || !+m[7] || (m[7].length < 3 && !bc && !ad && !d) ? null : {y:+m[7], m:mo ? MONTH[mo] : null, d:d ? +d : null, bc, ad}; };
+  const dateOf = p => { const x = new Date(0); x.setUTCFullYear(p.bc ? 1 - p.y : p.y, p.m ?? 0, p.d ?? 1); return x; }, real = p => p && (p.d === null || dateOf(p).getUTCDate() === p.d) ? p : null, fine = p => p.d !== null ? 'd' : p.m !== null ? 'm' : 'y';
+  function reads(w){
+    if (READ.has(w)) return READ.get(w); let out = null; const s = w.split(' to '), one = s.length === 1 && real(point(w)); if (one) out = [one];
+    else if (s.length === 2){ const h = HALF.exec(s[0]), z = real(point(s[1]) || (h && h[2] && /^\d{1,2}, /.test(s[1]) ? point(h[1] + ' ' + s[1]) : null)), y = /^\d{1,4}$/.test(s[0]);
+      if (z){ const a = real(h ? {...z, m:MONTH[h[1]], d:h[2] ? +h[2] : null} : y && (z.bc || z.ad) ? {y:+s[0], m:null, d:null, bc:z.bc && +s[0] > z.y, ad:z.ad} : point(s[0])); if (a && +dateOf(a) <= +dateOf(z) && (a.y !== z.y || a.bc !== z.bc || fine(a) !== 'y' || fine(z) !== 'y')) out = [a, z]; } }
+    READ.set(w, out); return out;
+  }
+  function dayText(w){
+    const c = TL.get(); if (c === 'en' || !w) return w; const ps = reads(w); if (!ps) return T(w); const k = c + '|' + TL.say('{year} BC', {year:'1'}) + '|' + w; if (DAYS.has(k)) return DAYS.get(k); let out = w;
+    try { const F = (p, era, more) => new Intl.DateTimeFormat([c, 'en-US'], {calendar:'gregory', timeZone:'UTC', year:'numeric', ...(p.m === null ? {} : {month:'long'}), ...(p.d === null ? {} : {day:'numeric'}), ...(era ? {era:'short'} : {}), ...more}), eraOf = p => p.bc || p.ad || p.y < 100;
+      if (F(ps[0]).resolvedOptions().locale.split('-')[0] !== 'en'){ const alone = p => p.m === null && eraOf(p) ? p.bc ? TL.say('{year} BC', {year:String(p.y)}) : TL.say('AD {year}', {year:String(p.y)}) : F(p, eraOf(p)).format(dateOf(p)), [a, z] = ps;
+        if (!z) out = alone(a); else { const same = fine(a) === fine(z) && a.bc === z.bc, r = same ? F(a, eraOf(a) || eraOf(z)).formatRange(dateOf(a), dateOf(z)) : '', full = F({m:0, d:1}), parts = full.formatRangeToParts(new Date(0), new Date(4e11)), i = parts.findIndex(p => p.source === 'endRange'), dash = (i > 0 && parts[i - 1].source === 'shared' && /\s*\p{P}\s*$|\s*[~\uff5e\u301c]\s*$/u.exec(parts[i - 1].value) || [' \u2013 '])[0];
+          out = r && !r.includes('/') && (a.m === null || !/\d-\d/.test(r)) ? r : alone(a) + dash + alone(z); } } } catch (e){}
+    DAYS.set(k, out); return out;
+  }
+  const toSay = w => w && !reads(w) ? w : null;
+  const day = (tag, cls, when) => told(mk(tag, cls), [toSay(when)], e => { const d = dayText(when); e.textContent = d; speaks(e, d === when ? 'en' : TL.get()); });
+  const dayAt = (cls, when, where) => told(mk('span', cls), [toSay(when), where], e => { const d = dayText(when), p = T(where); if (d === when && p === where){ e.textContent = when + ' \u00b7 ' + where; speaks(e, 'en'); } else { e.replaceChildren(d === when ? inEn(d) : d, ' \u00b7 ', p === where ? inEn(p) : p); speaks(e, TL.get()); } });
+  window.addEventListener('atlobe:lang', e => { if (e.detail.code !== e.detail.was) tale.state = 'none'; });
   const fromRight = () => document.documentElement.dir === 'rtl', AHEAD = () => fromRight() ? '←' : '→', BEHIND = () => fromRight() ? '→ ' : '← ';
   document.head.appendChild(mk('style', null, `
     :is(.riff-atlas-key2,.riff-atlas-views,.riff-rd-pile,.riff-chain-tip,.whycard,.riff-cv-what,.riff-cv-find){direction:rtl}
@@ -23,6 +50,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     .riff-atlas-year{unicode-bidi:plaintext;text-align:left}
     .riff-cv-menu .wk-places .ct{margin-left:0;margin-right:auto}
     .riff-map-credit a{unicode-bidi:isolate}
+    .riff-ui [dir="rtl"]{unicode-bidi:isolate !important}
     :is(.riff-atlas,.whycard) :is(.linkbtn,.riff-door-q b){unicode-bidi:isolate}
     :is(.riff-atlas-stop,.riff-atlas-thread,.riff-atlas-row,.riff-hunch-go,.riff-rd-pile .row,.riff-atlas .linkbtn){text-align:right}
     :is(.riff-atlas,.whycard) [dir="ltr"] > .cite{margin-left:auto}
@@ -41,6 +69,11 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     .riff-chain .joint.via-named{border-left:0;border-right:2px solid color-mix(in srgb,var(--chain) 55%,transparent)}
   `.replace(/^    (?=\S)|\}(?=[.:])/gm, m => m.trim() + 'html[dir="rtl"] ')));
   document.head.appendChild(mk('style', null, `@media (max-width:860px){.riff-atlas-year.long.said{display:block;font-size:27px;line-height:34px;max-width:none;white-space:nowrap}.riff-atlas-year.long.said[hidden]{display:none}}`));
+  document.head.appendChild(mk('style', null, `.riff-atlas-board .why.tucked,.riff-atlas-board .why.under{opacity:0;pointer-events:none}.riff-atlas-board .why.tucked.out{opacity:1;pointer-events:auto;z-index:2}
+    .riff-atlas-board.riff-ui :is(.wire,.head):not(.hunch){stroke:color-mix(in srgb,var(--lift) var(--lift-by),var(--c))}.riff-atlas-board .lines.aside{opacity:.3}.riff-atlas-board .lines.aside path{stroke:var(--muted) !important;stroke-width:1.25}.riff-atlas-board .lines.own{transition:opacity .2s cubic-bezier(.4,0,.2,1)}.riff-atlas-board .spine{stroke:color-mix(in srgb,var(--fg) 45%,var(--bg))}.riff-atlas-board .legend i.spine{border-top-color:color-mix(in srgb,var(--fg) 45%,var(--bg))}.riff-atlas-board .lit .lines.own{opacity:.22}.riff-atlas-board .lit .lines.aside{opacity:.16}
+    .riff-atlas-board .why.aside:not(.mine),.riff-atlas-board .lit .why:not(.mine){opacity:0;pointer-events:none}
+    .riff-atlas-board .fold{position:absolute;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);font:600 11.5px/1 var(--font-body);white-space:nowrap;cursor:pointer;transition:transform .16s cubic-bezier(.4,0,.2,1),box-shadow .16s cubic-bezier(.4,0,.2,1)}.riff-atlas-board .fold{display:flex;align-items:center;gap:7px}.riff-atlas-board .fold .arrow{flex:none;width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.riff-atlas-board .fold[aria-expanded="true"] .say{opacity:0;padding-inline-end:13px}.riff-atlas-board .fold[aria-expanded="true"] .arrow{position:absolute;left:calc(50% - 3px);top:calc(50% - 1px);margin:0;transform:rotate(225deg)}.riff-atlas-board .fold:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(22,34,47,.12)}.riff-atlas-board .fold:active{transform:none;box-shadow:none;transition-duration:.07s}.riff-atlas-board .fold::after{content:"";position:absolute;inset:-4px 0}.riff-atlas-board .under{position:absolute;font-size:12px;white-space:nowrap}
+    .riff-atlas-board svg .hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}.riff-tale{min-height:21px}.riff-tale>.wait{visibility:hidden}`));
   const STOPS = {
     'Battle':() => say('This stop: battle'), 'Siege or capture':() => say('This stop: siege or capture'), 'At sea':() => say('This stop: at sea'), 'Law, treaty or proclamation':() => say('This stop: law, treaty or proclamation'),
     'Surrender, standoff or turning back':() => say('This stop: surrender, standoff or turning back'), 'Away from the battlefield':() => say('This stop: away from the battlefield'),
@@ -159,89 +192,123 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     board.addEventListener(t, e => e.stopPropagation(), {passive:true});
   function setView(v){ view = v; sync(); }
 
-  const CW = 170, CH = 66, GAP = 18, RH = 112, PADX = 20, TOP = 64;
-  let whyCard = null;
+  const CW = 170, CH = 66, GAP = 18, PADX = 20, TOP = 64, SIDE = 40, CURVE = 'cubic-bezier(.4,0,.2,1)';
+  let whyCard = null, litId = null, ends = new Map(), layers = null, across = 0; const OPENED = new Set();
+  const leftOf = small => Math.max(small ? 80 : 96, Math.ceil(wide(tie(LINKS[0] || {}).short || tie(LINKS[0] || {}).verb)) + (small ? 24 : 20) + 20);
+  const roomAcross = small => Math.max(1, Math.min(5, Math.floor((board.clientWidth - leftOf(small) - CW - SIDE - PADX + GAP)/(CW + GAP))));
   function buildBoard(){
-    board.textContent = ''; whyCard = null;
+    board.textContent = ''; whyCard = null; labels = []; ends = new Map(); litId = null;
     const show = on && !!atlas && view === 'flow';
     board.hidden = !show; menu.hidden = !(on && atlas); layer.inert = show;
     vGlobe.setAttribute('aria-selected', String(view === 'globe')); vFlow.setAttribute('aria-selected', String(view === 'flow'));
     stage.classList.toggle('riff-atlas-flowview', show);
     if (!show) return;
     board.style.setProperty('--atlas', atlas.color);
-    const inA = id => atlas.stops.includes(id), rows = [], put = new Set();
-    for (const id of atlas.stops){
-      for (const l of relIn(id)) if (!inA(l.from) && !put.has(l.from)){ put.add(l.from); rows.push({id:l.from, col:2}); }
-      rows.push({id, col:atlasesOf(id).length > 1 ? 1 : 0, n:atlas.stops.indexOf(id) + 1});
-      for (const l of relOut(id)) if (!inA(l.to) && !put.has(l.to)){ put.add(l.to); rows.push({id:l.to, col:2}); }
-    }
-    const others = D.atlases.filter(o => o !== atlas), cols = rows.some(r => r.col === 2) ? 3 : rows.some(r => r.col === 1) ? 2 : 1;
-    const W = PADX*2 + cols*CW + (cols - 1)*GAP + 34, H = TOP + rows.length*RH + 40;
+    const small = matchMedia('(max-width:860px)').matches, LEFT = leftOf(small), ROOM = small ? 38 : 28, inA = id => atlas.stops.includes(id), all = LINKS.concat(HUNCHES), kin = new Map(), beside = new Map(atlas.stops.map(id => [id, []])); across = roomAcross(small);
+    for (const l of all) if (inA(l.from) !== inA(l.to)){ const [own, other] = inA(l.from) ? [l.from, l.to] : [l.to, l.from]; if (!kin.has(other)) kin.set(other, new Set()); kin.get(other).add(own); }
+    for (const many of [false, true]) for (const [id, st] of kin) if (st.size > 1 === many) beside.get([...st].reduce((a, b) => beside.get(b).length < beside.get(a).length ? b : a)).push(id);
+    const pull = new Map(); for (const l of all) for (const [own, other, k] of [[l.from, l.to, 'to'], [l.to, l.from, 'back']]) if (inA(own) && !inA(other)){ const q = pull.get(other) || pull.set(other, {to:new Set(), back:new Set(), n:0}).get(other); q[k].add(own); q.n += l.n || 1; }
+    const both = id => { const q = pull.get(id); return [...q.to].some(x => q.back.has(x)) ? 1 : 0; }; for (const o of beside.values()) o.sort((a, b) => both(b) - both(a) || pull.get(b).n - pull.get(a).n);
+    const X1 = LEFT + CW + (small ? 30 : SIDE), BTN = small ? 36 : 24, pos = new Map(), rows = []; let y = TOP, wideAs = 0;
+    atlas.stops.forEach((id, i) => {
+      const o = beside.get(id), key = atlas.id + '/' + id, whole = OPENED.has(key) || o.length <= across, n = whole ? Math.max(1, Math.min(across, o.length), Math.ceil(o.length/(small ? 6 : 12))) : across, seen = whole ? o : o.slice(0, n); wideAs = Math.max(wideAs, o.length ? n : 0); rows.push({id, n:i + 1}); pos.set(id, {x:LEFT, y, row:i});
+      const more = o.length > across, step = CH + 6 + BTN + ROOM + 2, f = more && {key, id, open:whole, count:o.length - across, y:y + CH + 6, rest:whole ? [] : o.slice(n)};
+      seen.forEach((k, j) => { const row = Math.floor(j/n); if (f && j === n) rows.push({fold:f}); rows.push({id:k}); pos.set(k, {x:X1 + (j % n)*(CW + GAP), y:y + (row ? step + (row - 1)*(CH + ROOM) : 0), other:true}); });
+      if (f && !whole){ rows.push({fold:f}); for (const k of f.rest) pos.set(k, {x:X1, y:f.y, folded:true, other:true}); }
+      y += !more ? Math.max(CH + (small ? 60 : 48), CH + ROOM) : whole ? step + (Math.ceil(o.length/n) - 1)*(CH + ROOM) + 18 : step;
+    });
+    const others = D.atlases.filter(o => o !== atlas), W = wideAs ? X1 + wideAs*(CW + GAP) - GAP + PADX : LEFT + CW + PADX, H = y + 40;
     const inner = mk('div', 'inner'); inner.style.width = W + 'px'; inner.style.height = H + 'px';
     const svgB = document.createElementNS(NS, 'svg'); svgB.setAttribute('width', W); svgB.setAttribute('height', H); svgB.setAttribute('aria-hidden', 'true');
-    inner.appendChild(svgB);
-    const heads = [atlas.title, say('Shared with another atlas'), others.length > 1 ? say('In other atlases') : others[0] ? others[0].title : ''];
-    for (let c = 0; c < cols; c++){ const h = mk('div', 'lane', heads[c]); h.style.left = PADX + c*(CW + GAP) + 'px'; h.style.width = CW + 'px';
-      if (c === 2 && others.length === 1) h.style.setProperty('--lane', others[0].color); else if (c === 2) h.classList.add('both'); if (c === 1) h.classList.add('both'); inner.appendChild(h); }
-    const pos = new Map();
-    rows.forEach((r, i) => {
-      const e = EV[r.id], x = PADX + r.col*(CW + GAP), y = TOP + i*RH, home = r.col === 2 ? homeOf(r.id, null) : atlas;
-      pos.set(r.id, {x, y, row:i, col:r.col});
-      const b = btn('node' + (r.col === 2 ? ' other' : '') + (r.col === 1 ? ' both' : '')); b.dataset.hover = 'float';
-      b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.setProperty('--node', home.color);
-      if (r.col === 1 && others[0]) b.style.setProperty('--other', atlasesOf(r.id).find(o => o !== atlas).color);
-      const m = mk('span', 'main'); m.append(lib('span', 'nm', e.title), lib('span', 'wh', r.col === 2 ? home.title : e.when));
+    layers = Object.fromEntries(['aside', 'own', 'lit', 'hits'].map(k => { const n = document.createElementNS(NS, 'g'); n.setAttribute('class', 'lines ' + k); svgB.appendChild(n); return [k, n]; })); inner.appendChild(svgB);
+    for (const [text, x] of [[T(atlas.title), LEFT], ...(wideAs ? [[others.length > 1 ? say('In other atlases') : T(others[0].title), X1]] : [])]){ const h = mk('div', 'lane', text); h.style.left = x + 'px'; h.style.width = CW + 'px'; if (x !== LEFT){ if (others.length === 1) h.style.setProperty('--lane', others[0].color); else h.classList.add('both'); } inner.appendChild(h); }
+    const nodes = new Map(); for (const r of rows){
+      if (r.fold){ inner.append(foldBtn(r.fold, X1, BTN)); continue; }
+      const e = EV[r.id], p = pos.get(r.id), home = p.other ? homeOf(r.id, null) : atlas;
+      const b = btn('node' + (p.other ? ' other' : '')); b.dataset.hover = 'float'; b.dataset.ev = r.id;
+      b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; b.style.setProperty('--node', home.color);
+      const m = mk('span', 'main'); m.append(lib('span', 'nm', e.title), p.other ? lib('span', 'wh', home.title) : day('span', 'wh', e.when));
       b.append(r.n ? numEl(e, atlas, String(r.n)) : mk('span', 'n', ''), m);
       if (r.n && r.n - 1 === at) b.classList.add('now');
-      b.title = e.title + ' \u00b7 ' + e.when; b.addEventListener('click', () => r.col === 2 ? open(home.id, home.stops.indexOf(r.id)) : go(r.n - 1));
-      inner.appendChild(b);
-    });
-    const path = (d, cls, color) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); if (color) p.style.stroke = color; svgB.appendChild(p); return p; };
-    const route = (A, B) => {
-      const blocked = A.col === B.col && rows.some((r, i) => i > A.row && i < B.row && r.col === A.col);
-      if (blocked){ const x = A.x + CW, y1 = A.y + CH/2, y2 = B.y + CH/2, k = 30;
-        return {d:`M${x} ${y1}C${x + k} ${y1} ${x + k} ${y2} ${x + 6} ${y2}`, head:`M${x + 13} ${y2 - 5}L${x + 5} ${y2}L${x + 13} ${y2 + 5}`, mx:x + k*.75, my:(y1 + y2)/2}; }
-      const ax = A.x + CW/2, ay = A.y + CH, bx = B.x + CW/2, by = B.y - 5, dy = (by - ay)/2;
-      return {d:`M${ax} ${ay}C${ax} ${ay + dy} ${bx} ${by - dy} ${bx} ${by}`, head:`M${bx - 5} ${by - 7}L${bx} ${by + 1}L${bx + 5} ${by - 7}`, mx:(ax + bx)/2, my:(ay + by)/2};
-    };
-    const taken = [...pos.values()].map(p => ({x:p.x - 4, y:p.y - 4, w:CW + 8, h:CH + 8}));
-    const clear = (r, w) => {
-      const n = r.d.match(/-?[\d.]+/g).map(Number), at = (t, k) => { const u = 1 - t; return u*u*u*n[k] + 3*u*u*t*n[k + 2] + 3*u*t*t*n[k + 4] + t*t*t*n[k + 6]; };
-      let best = {x:r.mx, y:r.my};
-      for (const t of [.5, .42, .58, .34, .66, .26, .74, .18, .82, .12, .88]){ const x = Math.max(w/2 + 2, Math.min(W - w/2 - 2, at(t, 0))), y = at(t, 1); if (!taken.some(b => x + w/2 > b.x && x - w/2 < b.x + b.w && y + 10 > b.y && y - 10 < b.y + b.h)){ best = {x, y}; break; } }
-      taken.push({x:best.x - w/2, y:best.y - 11, w, h:22}); return best;
-    };
+      told(b, [e.title, toSay(e.when)], () => { b.title = T(e.title) + ' \u00b7 ' + dayText(e.when); }); b.addEventListener('click', () => p.other ? open(home.id, home.stops.indexOf(r.id)) : go(r.n - 1));
+      b.addEventListener('pointerenter', ev => { if (ev.pointerType === 'mouse') light(r.id); }); b.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') leaveBe(); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')){ light(r.id); const q = ends.get(r.id); if (q) b.after(...q.words.filter(w => w.link.from === r.id)); } }); b.addEventListener('blur', leaveBe); inner.appendChild(b); nodes.set(r.id, b);
+    }
+    const path = (d, cls, color, to) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); if (color) p.style.setProperty('--c', color); p.home = to; to.appendChild(p); return p; };
+    const down = (A, B) => ({d:`M${A.x + CW/2} ${A.y + CH}C${A.x + CW/2} ${A.y + CH + 20} ${B.x + CW/2} ${B.y - 25} ${B.x + CW/2} ${B.y - 5}`, head:`M${B.x + CW/2 - 5} ${B.y - 12}L${B.x + CW/2} ${B.y - 4}L${B.x + CW/2 + 5} ${B.y - 12}`, mx:A.x + CW/2, my:(A.y + CH + B.y)/2 - 5});
+    const loops = all.filter(l => inA(l.from) && inA(l.to) && pos.get(l.to).row !== pos.get(l.from).row + 1), reach = new Map(), leaving = new Map(); for (const l of loops) reach.set(l.to, Math.max(reach.get(l.to) || 0, Math.abs(pos.get(l.to).row - pos.get(l.from).row)));
+    const track = new Map([...reach].sort((a, b) => a[1] - b[1]).map(([id], i, t) => [id, LEFT - 22 - i*Math.min(9, (LEFT - 30)/t.length)])), seats = id => reach.has(id) ? small ? [CH - 17] : [33, 55] : small ? [16, CH - 17] : [11, 33, 55];
+    const round = (l, A, B, w) => { const n = leaving.get(l.from) || 0, st = seats(l.from), y1 = A.y + st[n % st.length], y2 = B.y + 12, x = A.x, t = track.get(l.to), v = y2 < y1 ? -1 : 1; leaving.set(l.from, n + 1);
+      return {d:`M${x} ${y1}H${t + 8}Q${t} ${y1} ${t} ${y1 + v*8}V${y2 - v*8}Q${t} ${y2} ${t + 8} ${y2}H${x - 6}`, head:`M${x - 12} ${y2 - 4.5}L${x - 5} ${y2}L${x - 12} ${y2 + 4.5}`, mx:Math.max(w/2 + 2, x - 14 - w/2), my:y1}; };
     const linked = new Set(LINKS.map(l => l.from + '>' + l.to));
     for (let i = 0; i < atlas.stops.length - 1; i++){
       const a = atlas.stops[i], b = atlas.stops[i + 1]; if (linked.has(a + '>' + b)) continue;
-      path(route(pos.get(a), pos.get(b)).d, 'spine');
+      path(down(pos.get(a), pos.get(b)).d, 'spine', null, layers.own);
     }
-    for (const l of LINKS.concat(HUNCHES)){
-      const A = pos.get(l.from), B = pos.get(l.to); if (!A || !B) continue;
-      const cross = !(inA(l.from) && inA(l.to)), color = l.hunch ? null : cross ? homeOf(inA(l.from) ? l.to : l.from, null).color : atlas.color, r = route(A, B);
-      path(r.d, 'wire' + (l.hunch ? ' hunch' : ''), color); path(r.head, 'head' + (l.hunch ? ' hunch' : ''), color);
-      const word = l.hunch ? say('hunch?') : tie(l).short || tie(l).verb, spot = clear(r, wide(word) + 20); r.mx = spot.x; r.my = spot.y;
-      const w = btn('why' + (l.hunch ? ' hunch' : ''), word); w.link = l; w.dataset.hover = 'float'; w.style.left = r.mx + 'px'; w.style.top = r.my + 'px'; w.style.setProperty('--node', color);
-      w.setAttribute('aria-label', l.hunch ? say('Hunch, not proven: {from} and {to}', {from:EV[l.from].title, to:EV[l.to].title}) : (WHYS[l.kind] || WHYS.led)(EV[l.from].title, EV[l.to].title));
-      w.addEventListener('click', ev => { ev.stopPropagation(); showWhy(inner, l, r, color, W); });
-      inner.appendChild(w);
+    const filled = new Map(), TX = LEFT + CW + (small ? 14 : 16); near = pos.get(atlas.stops[Math.max(0, at)]); hits = layers.hits;
+    for (const l of all){
+      const A = pos.get(l.from), B = pos.get(l.to); if (!A || !B || (A.folded && B.folded)) continue;
+      const cross = !!(A.other || B.other), color = l.hunch ? null : cross ? homeOf(inA(l.from) ? l.to : l.from, null).color : atlas.color, word = l.hunch ? say('hunch?') : tie(l).short || tie(l).verb, wd = wide(word) + (small ? 24 : 20); let r;
+      if (!cross){ r = B.row === A.row + 1 ? down(A, B) : round(l, A, B, wd); }
+      else {
+        const H = B.other && !B.folded ? B : A.other && !A.folded ? A : null, k = H === B ? l.to : l.from, x = H ? filled.get(k) || H.x + 8 : 0, cx = H ? Math.min(H.x + CW - 12, x + wd + 14) : 0; if (H) filled.set(k, x + wd + 6);
+        const yOf = p => p.folded ? p.y + BTN/2 : p.other ? p.y - ROOM/2 : p.y + CH/2, xOf = p => p === H ? cx : p.x + CW - 24, ya = yOf(A), yb = yOf(B), u = yb < ya ? -1 : 1, e = Math.min(9, Math.abs(yb - ya)/2), a = A.other ? 1 : -1, z = B.other ? 1 : -1;
+        const out = A.folded ? `M${A.x - 2} ${ya}` : A.other ? `M${xOf(A)} ${A.y}V${ya + 8}Q${xOf(A)} ${ya} ` : `M${A.x + CW} ${ya}`, into = B.folded ? `H${B.x - 3}` : B.other ? `Q${xOf(B)} ${yb} ${xOf(B)} ${yb + 8}V${B.y - 3}` : `H${B.x + CW}`, flat = ya === yb && A.other && B.other, s = flat && xOf(B) > xOf(A) ? 1 : -1;
+        r = {d:out + (A.other && !A.folded ? `${xOf(A) + 8*s} ${ya}` : '') + (flat ? '' : `H${TX + a*e}Q${TX} ${ya} ${TX} ${ya + u*e}V${yb - u*e}Q${TX} ${yb} ${TX + z*e} ${yb}`) + (B.other && !B.folded ? `H${xOf(B) - 8*(flat ? s : 1)}` : '') + into,
+          head:B.folded ? `M${B.x - 10} ${yb - 4.5}L${B.x - 3} ${yb}L${B.x - 10} ${yb + 4.5}` : B.other ? `M${xOf(B) - 4} ${B.y - 8}L${xOf(B)} ${B.y - 2}L${xOf(B) + 4} ${B.y - 8}` : `M${B.x + CW + 12} ${yb - 5}L${B.x + CW + 4} ${yb}L${B.x + CW + 12} ${yb + 5}`, mx:H ? Math.min(H.x + CW - wd/2, x + wd/2) : null, my:H ? yOf(H) : 0}; }
+      const quiet = cross || B.row !== A.row + 1;
+      const on = [path(r.d, 'wire' + (l.hunch ? ' hunch' : ''), color, quiet ? layers.aside : layers.own), path(r.head, 'head' + (l.hunch ? ' hunch' : ''), color, quiet ? layers.aside : layers.own)];
+      for (const id of [l.from, l.to]) if (!pos.get(id).folded){ if (!ends.has(id)) ends.set(id, {lines:[], words:[]}); ends.get(id).lines.push(...on); } if (r.mx === null) continue;
+      const w = btn('why' + (l.hunch ? ' hunch' : '') + (quiet ? ' aside' : ''), word); w.link = l; w.dataset.hover = 'float'; w.style.left = r.mx + 'px'; w.style.top = r.my + 'px'; w.style.setProperty('--node', color);
+      told(w, [EV[l.from].title, EV[l.to].title], () => w.setAttribute('aria-label', l.hunch ? say('Hunch, not proven: {from} and {to}', {from:T(EV[l.from].title), to:T(EV[l.to].title)}) : (WHYS[l.kind] || WHYS.led)(T(EV[l.from].title), T(EV[l.to].title))));
+      if (quiet) w.tabIndex = -1; const mine = inA(l.from) || (A.other && !A.folded) ? l.from : l.to; w.addEventListener('click', ev => { ev.stopPropagation(); if (!seenNow(w)) light(mine); bring(w); showWhy(inner, l, r, color, W); });
+      w.addEventListener('pointerenter', () => clearTimeout(letBe)); w.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') leaveBe(); }); w.addEventListener('focus', () => { if (!seenNow(w)) light(mine); bring(w); }); w.addEventListener('blur', leaveBe);
+      (quiet ? inner.lastChild : nodes.get(l.from)).after(w); labels.push({w, d:r.d, x:r.mx, y:r.my, cross}); for (const id of [l.from, l.to]) if (!pos.get(id).folded) ends.get(id).words.push(w);
     }
-    const legend = mk('p', 'legend'); legend.style.top = TOP + rows.length*RH - 6 + 'px'; legend.style.left = PADX + 'px';
+    const legend = mk('p', 'legend'); legend.style.top = H - 46 + 'px'; legend.style.left = LEFT + 'px';
     const k1 = mk('span', 'k'); k1.append(mk('i', 'spine'), document.createTextNode(say('reading order')));
     const k2 = mk('span', 'k'); k2.append(mk('i', 'wire'), document.createTextNode(say('one links to the other on Wikipedia')));
-    const k3 = mk('span');
-    legend.append(k1, k2); if (HUNCHES.some(h => pos.has(h.from) && pos.has(h.to))) legend.appendChild(k3); inner.appendChild(legend);
-    board.appendChild(inner);
-    inner.addEventListener('click', () => { if (whyCard){ whyCard.remove(); whyCard = null; } });
+    legend.append(k1, k2); inner.appendChild(legend);
+    board.appendChild(inner); for (const a of labels){ a.wd = a.w.offsetWidth; a.ht = a.w.offsetHeight; } light(atRest());
+    inner.addEventListener('click', () => { if (whyCard){ whyCard.remove(); whyCard = null; } bring(null); light(atRest()); });
     const now = inner.querySelector('.node.now'); if (now) board.scrollTo(now.offsetLeft + inner.offsetLeft + CW/2 - board.clientWidth/2, now.offsetTop + CH/2 - (board.clientHeight - 60)/2); else board.scrollTo(0, 0);
   }
+  function foldBtn(f, x, h){
+    const box = document.createDocumentFragment(), b = btn('fold'); b.append(mk('span', 'say', say('Show {n} more', {n:f.count})), mk('span', 'arrow')); b.dataset.hover = 'float'; b.dataset.row = f.key; b.setAttribute('aria-expanded', String(f.open)); b.style.left = x + 'px'; b.style.top = f.y + 'px'; b.style.height = h + 'px';
+    b.addEventListener('click', ev => { ev.stopPropagation(); unfold(f, !f.open); }); box.append(b);
+    if ('onbeforematch' in document.body) for (const k of f.rest){ const n = mk('div', 'under', T(EV[k].title)); n.setAttribute('hidden', 'until-found'); n.style.left = x + 'px'; n.style.top = f.y + 'px'; n.addEventListener('beforematch', () => setTimeout(() => unfold(f, true, k))); box.append(n); } return box;
+  }
+  function unfold(f, wide, id){
+    const x = board.scrollLeft, y = board.scrollTop, was = new Map([...board.querySelectorAll('.node')].map(n => [n.dataset.ev, n.offsetTop])); if (wide) OPENED.add(f.key); else OPENED.delete(f.key); buildBoard();
+    const inner = board.querySelector('.inner'); if (inner.offsetHeight < y + board.clientHeight) inner.style.height = y + board.clientHeight + 'px'; if (inner.offsetWidth < x + board.clientWidth) inner.style.width = x + board.clientWidth + 'px'; board.scrollTo(x, y);
+    const b = [...board.querySelectorAll('.fold')].find(n => n.dataset.row === f.key), n = id && board.querySelector(`.node[data-ev="${id}"]`); if (!n && b) b.focus({preventScroll:true});
+    if (n){ n.focus({preventScroll:true}); const a = n.offsetTop - 24, z = n.offsetTop + CH + 90 - board.clientHeight; if (y > a || y < z) board.scrollTo(x, y > a ? a : z); light(id); }
+    if (reduce) return; for (const n of board.querySelectorAll('.node')){ const t = was.get(n.dataset.ev); if (t === undefined) n.animate({opacity:[0, 1]}, {duration:240, easing:CURVE}); else if (t !== n.offsetTop) n.animate({transform:[`translateY(${t - n.offsetTop}px)`, 'none']}, {duration:260, easing:CURVE}); } for (const e of board.querySelectorAll('.inner > svg, .why:not(.aside), .fold')) if (e !== b) e.animate({opacity:[0, 1]}, {duration:260, easing:CURVE});
+  }
+  const atRest = () => atlas && at >= 0 ? atlas.stops[at] : null, seenNow = w => litId ? w.classList.contains('mine') : !w.classList.contains('aside');
+  function light(id){
+    clearTimeout(letBe); if (id && !ends.has(id)) id = null; if (id === litId && layers.done) return; const was = ends.get(litId), is = ends.get(id); if (whyCard && !(is && is.words.some(w => w.link === whyCard.link))){ whyCard.remove(); whyCard = null; }
+    if (was){ for (const p of was.lines) p.home.appendChild(p); for (const w of was.words){ w.classList.remove('mine'); if (w.classList.contains('aside')) w.tabIndex = -1; } } if (is){ for (const p of is.lines) layers.lit.appendChild(p); for (const w of is.words){ w.classList.add('mine'); if (w.link.from === id) w.tabIndex = 0; } }
+    litId = id; layers.done = true; board.firstChild.classList.toggle('lit', !!id); tuck();
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => { if (board.hidden || !atlas || whyCard || roomAcross(matchMedia('(max-width:860px)').matches) === across) return; const y = board.scrollTop; buildBoard(); if (at < 0) board.scrollTop = y; }).observe(board);
+  let labels = [], shownBy = null, near = null, hits = null, letBe = 0;
+  const over = (a, b) => Math.abs(a.x - b.x) < (a.wd + b.wd)/2 + 1 && Math.abs(a.y - b.y) < (a.ht + b.ht)/2 + 1;
+  function tuck(){
+    const o = near || {x:0, y:0}, far = a => Math.hypot(a.x - o.x - CW/2, a.y - o.y - CH/2), out = []; hits.textContent = ''; shownBy = null; const now = labels.filter(a => { const s = seenNow(a.w); if (!s && a.tucked){ a.tucked = false; } a.w.classList.remove('tucked', 'out', 'under'); return s; });
+    for (const a of now.sort((a, b) => far(a) - far(b))){ a.tucked = out.some(b => over(a, b)); a.w.classList.toggle('tucked', a.tucked); if (!a.tucked){ out.push(a); continue; }
+      const h = document.createElementNS(NS, 'path'); h.setAttribute('d', a.d); h.setAttribute('class', 'hit'); hits.appendChild(h); h.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') bring(a.w); }); h.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') leaveBe(); }); h.addEventListener('click', e => { e.stopPropagation(); bring(a.w); }); }
+  }
+  function bring(w){ clearTimeout(letBe); const a = w && labels.find(a => a.w === w && a.tucked) || null; if (a === shownBy) return; shownBy = a; for (const b of labels){ b.w.classList.toggle('out', b === a); b.w.classList.toggle('under', !!a && b !== a && !b.tucked && over(a, b)); } }
+  const leaveBe = () => { clearTimeout(letBe); letBe = setTimeout(() => { if (whyCard) return; const f = document.activeElement; if (board.contains(f) && f.matches(':focus-visible')) return; bring(null); light(atRest()); }, 260); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!board.hidden && labels.length){ for (const a of labels){ a.wd = a.w.offsetWidth; a.ht = a.w.offsetHeight; } tuck(); } });
   const ruler = document.createElement('canvas').getContext('2d');
   const wide = t => { ruler.font = '600 10.5px ' + getComputedStyle(stage).fontFamily; return Math.max(t.length*6.2, ruler.measureText(t).width); };
   function showWhy(inner, l, r, color, W){
     if (whyCard){ const same = whyCard.link === l; whyCard.remove(); whyCard = null; if (same) return; }
     const c = mk('div', 'whycard'); c.link = l; c.style.setProperty('--node', color); c.setAttribute('role', 'dialog');
-    c.setAttribute('aria-label', (SAYS[l.kind] || SAYS.led)(EV[l.from].title, EV[l.to].title));
-    c.appendChild(lib('p', 'hd', `${EV[l.from].title} \u2192 ${EV[l.to].title}`));
+    told(c, [EV[l.from].title, EV[l.to].title], () => c.setAttribute('aria-label', (SAYS[l.kind] || SAYS.led)(T(EV[l.from].title), T(EV[l.to].title))));
+    c.appendChild(told(mk('p', 'hd'), [EV[l.from].title, EV[l.to].title], e => { const a = T(EV[l.from].title), b = T(EV[l.to].title), same = a === EV[l.from].title && b === EV[l.to].title; e.textContent = `${a} ${same || !TL.rtl(tale.code) ? '\u2192' : '\u2190'} ${b}`; speaks(e, same ? 'en' : tale.code); }));
     if (l.hunch){ c.classList.add('hunch'); c.appendChild(hunchBody(l)); }
     else { const p = lib('p', 'body', l.why); p.dataset.wp = ''; p.appendChild(citesOf(l.srcs)); c.appendChild(p); }
     c.addEventListener('click', e => e.stopPropagation());
@@ -252,12 +319,12 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     for (const m of marks) m.el.remove();
     marks = stopsOf(atlas).map((e, i) => {
       const el = btn('riff-atlas-mark'); el.dataset.hover = 'float';
-      el.append(numEl(e, atlas, String(i + 1)), lib('span', 'riff-atlas-tag', e.title)); el.classList.add('shaped');
-      const words = () => el.setAttribute('aria-label', say('Stop {n}: {event}, {when}', {n:i + 1, event:e.title, when:e.when})); words();
+      el.append(numEl(e, atlas, String(i + 1)), nameTag(e.title)); el.classList.add('shaped');
+      const words = () => el.setAttribute('aria-label', say('Stop {n}: {event}, {when}', {n:i + 1, event:T(e.title), when:dayText(e.when)})); words();
       if (atlasesOf(e.id).length > 1) el.classList.add('shared');
       el.addEventListener('click', () => go(i));
       el.classList.add('behind'); layer.appendChild(el);
-      return {el, words, v:vec(e.lat, e.lon), x:NaN, y:NaN, shown:null};
+      return {el, words, get name0(){ return T(e.title); }, set name0(v){}, v:vec(e.lat, e.lon), x:NaN, y:NaN, shown:null};
     });
     spread(stopsOf(atlas));
   }
@@ -327,22 +394,22 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     for (const l of LAYERS) if (l.atlas === atlas.id && (!curId || !l.stop || l.stop === curId)) {
       const region = l.style === 'region', note = region && regionFail ? say('Not drawn: the state shapes could not be loaded.') : l.note, k = atlas.id + ':' + l.id, open = keyMore.has(k);
       const swatch = sw(l.style); if (region) swatch.style.background = (TONES[l.tone] || TONES.grey).sw;
-      const r = mk('div', 'row'), t = mk('span', 't'), b = asEn(btn('name', l.name)); b.setAttribute('aria-expanded', String(open)); b.title = open ? say('Hide the detail') : say('Show what this is and its source');
+      const r = mk('div', 'row'), t = mk('span', 't'), b = lib('button', 'name', l.name); b.type = 'button'; b.setAttribute('aria-expanded', String(open)); b.title = open ? say('Hide the detail') : say('Show what this is and its source');
       b.addEventListener('click', () => { open ? keyMore.delete(k) : keyMore.add(k); legendBox(); }); t.appendChild(b);
-      if (open || (region && regionFail)){ const more = mk('span', 'more'); if (open) more.appendChild(lib('span', 'claim', l.claim)); if (note) more.appendChild(mk('span', 'drawn', note)); if (open) more.appendChild(citesOf(l.srcs)); t.appendChild(more); }
+      if (open || (region && regionFail)){ const more = mk('span', 'more'); if (open) more.appendChild(lib('span', 'claim', l.claim)); if (note) more.appendChild(note === l.note ? lib('span', 'drawn', note) : mk('span', 'drawn', note)); if (open) more.appendChild(citesOf(l.srcs)); t.appendChild(more); }
       r.append(swatch, t); now.add(k); if (!keyHad.has(k)){ r.classList.add('in'); r.style.animationDelay = (fresh++*70) + 'ms'; } legendEl.appendChild(r);
     }
     keyHad = now;
   }
   const yearEl = mk('div', 'riff-atlas-year riff-ui'); yearEl.setAttribute('aria-hidden', 'true'); yearEl.hidden = true; stage.appendChild(yearEl);
   function yearText(e){
-    const y = (e.years || [])[0]; if (y == null) return e.when; const m = new RegExp('(?<!\\d)' + Math.abs(y) + '(?!\\d)').test(e.when.replace(/,(?=\d{3})/g, '')) && !/centur|early|late|about|around/i.test(e.when);
-    const t = !m ? e.when : y < 0 ? say('{year} BC', {year:String(-y)}) : y < 1000 ? say('AD {year}', {year:String(y)}) : String(y); if (m && window.__lang.get() !== 'en') YEARS.add(t); return t;
+    const y = (e.years || [])[0]; if (y == null) return dayText(e.when); const m = new RegExp('(?<!\\d)' + Math.abs(y) + '(?!\\d)').test(e.when.replace(/,(?=\d{3})/g, '')) && !/centur|early|late|about|around/i.test(e.when);
+    const t = !m ? dayText(e.when) : y < 0 ? say('{year} BC', {year:String(-y)}) : y < 1000 ? say('AD {year}', {year:String(y)}) : String(y); if (m && window.__lang.get() !== 'en') YEARS.add(t); return t;
   }
-  const YEARS = new Set(); new MutationObserver(() => yearEl.classList.toggle('said', YEARS.has(yearEl.textContent))).observe(yearEl, {childList:true});
+  const YEARS = new Set(); new MutationObserver(() => { const t = yearEl.textContent, d = atlas && t === atlas.span ? dayText(t) : t; if (d !== t){ yearEl.textContent = d; yearEl.classList.toggle('long', d.length > 8); yearEl.classList.toggle('mid', d.length > 4 && d.length <= 8); } yearEl.classList.toggle('said', YEARS.has(d)); }).observe(yearEl, {childList:true});
   let yearSaid = '';
   function yearBox(){
-    const e = !on || view !== 'globe' ? null : atlas ? (at >= 0 ? EV[atlas.stops[at]] : null) : walking && step >= 0 && chain ? EV[chain.steps[step].id] : null, t = e ? yearText(e) : on && atlas && view === 'globe' ? atlas.span : '';
+    const e = !on || view !== 'globe' ? null : atlas ? (at >= 0 ? EV[atlas.stops[at]] : null) : walking && step >= 0 && chain ? EV[chain.steps[step].id] : null, t = e ? yearText(e) : on && atlas && view === 'globe' ? dayText(atlas.span) : '';
     yearEl.hidden = !t; yearSaid = t; if (yearEl.textContent !== t){ yearEl.textContent = t; yearEl.classList.toggle('long', t.length > 8); yearEl.classList.toggle('mid', t.length > 4 && t.length <= 8); yearEl.classList.remove('in'); void yearEl.offsetWidth; yearEl.classList.add('in'); }
   }
   const CKEY = 'riff-atlas-today'; let showToday = false; try { showToday = localStorage.getItem(CKEY) === '1'; } catch (e){}
@@ -423,7 +490,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
         const e = inAtlas(l.from) ? b : a; if (seen.has(e.id)) continue; seen.add(e.id);
         const m = btn('riff-atlas-mark ghost' + (l.hunch ? ' hunch' : '')); m.dataset.hover = 'float'; m.style.setProperty('--other', other.color);
         m.append(mk('span', 'n', l.hunch ? '?' : ''), mk('span', 'riff-atlas-tag'));
-        const words = () => { m.lastChild.textContent = l.hunch ? say('Hunch, not proven: {event} · {story}', {event:e.title, story:other.title}) : e.title; if (!l.hunch) asEn(m.lastChild); m.setAttribute('aria-label', l.hunch ? say('Hunch, not proven: {event}, in {story}', {event:e.title, story:other.title}) : say('{event}, in {story}', {event:e.title, story:other.title})); }; words();
+        const words = () => { m.lastChild.textContent = l.hunch ? say('Hunch, not proven: {event} · {story}', {event:T(e.title), story:T(other.title)}) : T(e.title); if (!l.hunch) speaks(m.lastChild, T(e.title) === e.title ? 'en' : tale.code); m.setAttribute('aria-label', l.hunch ? say('Hunch, not proven: {event}, in {story}', {event:T(e.title), story:T(other.title)}) : say('{event}, in {story}', {event:T(e.title), story:T(other.title)})); }; words();
         m.addEventListener('click', () => open(other.id, other.stops.indexOf(e.id)));
         if (cur && !l.hunch && seen.size <= 3) m.classList.add('named');
         m.classList.add('behind'); layer.appendChild(m); ghosts.push({el:m, words, v:vec(e.lat, e.lon), x:NaN, y:NaN, shown:null});
@@ -443,9 +510,10 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const rank = m => { const c = m.el.classList; return c.contains('now') ? 0 : c.contains('end') ? 1 : c.contains('named') ? 2 : 9; };
     const told = all.filter(m => m.shown && rank(m) < 9).sort((a, b) => rank(a) - rank(b));
     for (const m of all) if (m.quiet && !told.includes(m)){ m.quiet = false; m.el.classList.remove('quiet'); }
+    const zoomBox = stage.querySelector('.zoom'), zq = zoomBox && zoomBox.getBoundingClientRect(), near6 = b => !!zq && zq.width > 0 && b.x1 > zq.left - off.left - 6 && b.x0 < zq.right - off.left + 6 && b.y1 > zq.top - off.top - 6 && b.y0 < zq.bottom - off.top + 6;
     for (const m of told){
       const box = (left, dy = 0) => ({x0:left ? m.x - 18 - m.tw : m.x + 18, x1:left ? m.x - 18 : m.x + 18 + m.tw, y0:m.y - 15 + dy, y1:m.y + 15 + dy}); let dy = 0;
-      const sides = [m.side, !m.side]; let side = sides.find(v => free(box(v))); if (side === undefined && !rank(m)) for (dy of [0, 10, -10, 18, -18, 0]){ side = sides.find(v => free(box(v, dy), 4)); if (side !== undefined) break; }
+      const sides = [m.side, !m.side]; let side = sides.find(v => free(box(v)) && (rank(m) || !near6(box(v)))); if (side === undefined && !rank(m)) for (dy of [0, 10, -10, 18, -18, 26, -26, 34, -34, 42, -42, 0]){ side = sides.find(v => free(box(v, dy), 4) && !near6(box(v, dy))); if (side !== undefined) break; }
       const use = side === undefined ? m.side : side, quiet = side === undefined && rank(m) > 0;
       m.el.classList.toggle('left', use); if (quiet !== !!m.quiet){ m.quiet = quiet; m.el.classList.toggle('quiet', quiet); }
       if (dy !== (m.dyTag || 0)){ m.dyTag = dy; m.el.style.setProperty('--tag-dy', dy + 'px'); }
@@ -589,7 +657,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
         if (!kindShown) list.appendChild(mk('h3', 'label riff-atlas-case', c.label));
         for (const a of c.books){
           const b = btn('riff-atlas-row'); b.dataset.id = a.id; b.dataset.hover = 'tone'; b.style.setProperty('--atlas', a.color);
-          const main = mk('span', 'main'); main.append(lib('span', 'nm', a.title), lib('span', 'span', a.span), lib('span', 'wh', a.premise)); b.append(mk('i', 'spine'), main);
+          const main = mk('span', 'main'); main.append(lib('span', 'nm', a.title), day('span', 'span', a.span), lib('span', 'wh', a.premise)); b.append(mk('i', 'spine'), main);
           b.addEventListener('click', () => { walking = false; open(a.id, -1); }); list.appendChild(b);
         }
       }
@@ -602,7 +670,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   function contents(){
     const back = btn('riff-back', walking ? BEHIND() + say('Back to the chain') : BEHIND() + say('Everything')); back.dataset.hover = 'float'; back.addEventListener('click', () => { atlas = null; at = -1; view = 'globe'; sync(); });
     const head = mk('header', 'riff-atlas-head');
-    head.append(mk('p', 'riff-atlas-kick', say('Atlas · {years}', {years:atlas.span})), lib('h2', 'riff-atlas-title', atlas.title), lib('p', 'riff-atlas-lead', atlas.premise));
+    head.append(told(mk('p', 'riff-atlas-kick'), [toSay(atlas.span)], e => { e.textContent = say('Atlas · {years}', {years:dayText(atlas.span)}); }), lib('h2', 'riff-atlas-title', atlas.title), lib('p', 'riff-atlas-lead', atlas.premise));
     const start = btn('riff-atlas-key', say('Start reading')); start.dataset.hover = 'float'; start.addEventListener('click', () => go(0));
     const acts = mk('div', 'riff-atlas-acts');
     const flowBtn = btn('riff-atlas-step', say('See the flow chart')); flowBtn.dataset.does = 'flow'; flowBtn.dataset.hover = 'float'; flowBtn.addEventListener('click', () => setView('flow'));
@@ -610,10 +678,10 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const ol = mk('ol', 'riff-atlas-stops');
     stopsOf(atlas).forEach((e, i) => {
       const li = mk('li'), b = btn('riff-atlas-stop'); b.dataset.hover = 'tone';
-      const main = mk('span', 'main'); main.append(lib('span', 'nm', e.title), lib('span', 'wh', e.when + ' \u00b7 ' + e.place));
+      const main = mk('span', 'main'); main.append(lib('span', 'nm', e.title), dayAt('wh', e.when, e.place));
       b.append(numEl(e, atlas, String(i + 1)), main);
       const also = atlasesOf(e.id).filter(o => o !== atlas);
-      if (also.length){ const t = mk('span', 'also', say('also in {stories}', {stories:commas(also.map(o => o.title))})); t.style.setProperty('--other', also[0].color); main.appendChild(t); }
+      if (also.length){ const t = told(mk('span', 'also'), also.map(o => o.title), e => { e.textContent = say('also in {stories}', {stories:commas(also.map(o => T(o.title)))}); }); t.style.setProperty('--other', also[0].color); main.appendChild(t); }
       b.addEventListener('click', () => go(i)); li.appendChild(b); ol.appendChild(li);
     });
     root.append(back, head, acts, pkey, ol); if (window.__looks) root.append(window.__looks.picker(), todayBtn());
@@ -626,7 +694,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     trail.append(back, mk('span', 'count', say('{n} of {total}', {n:at + 1, total:n})));
 
     const head = mk('header', 'riff-atlas-head');
-    head.append(lib('p', 'riff-atlas-kick', e.when), lib('h2', 'riff-atlas-title', e.title), lib('p', 'riff-atlas-place', e.place), phoneKey([e]));
+    head.append(day('p', 'riff-atlas-kick', e.when), lib('h2', 'riff-atlas-title', e.title), lib('p', 'riff-atlas-place', e.place), phoneKey([e]));
     const lead = lib('p', 'riff-atlas-lead', e.lines[atlas.id]);
     lead.dataset.wp = ''; lead.appendChild(citesOf((e.cites || {})[atlas.id]));
 
@@ -639,7 +707,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
       if (my !== renderSeq) return;
       wp.classList.remove('wait');
       if (s && s.img){ img.src = s.img; img.hidden = false; }
-      if (s && s.text) asEn(body); body.textContent = s && s.text ? s.text : say('Wikipedia did not answer just now. The link below still opens the article.');
+      if (s && s.text) ours(body, s.text); else body.textContent = say('Wikipedia did not answer just now. The link below still opens the article.');
       if (cite) body.appendChild(cite);
     });
 
@@ -659,7 +727,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
       const o = homeOf(t.id, atlas); if (!o) return;
       if (head) threads.appendChild(mk('h3', 'label', head)).dataset.part = part;
       const b = btn('riff-atlas-thread'); b.dataset.hover = 'float'; b.style.setProperty('--other', o.color);
-      const m = mk('span', 'main'); m.append(lib('span', 'nm', t.title), mk('span', 'wh', o !== atlas ? say('{when} · in {story}', {when:t.when, story:o.title}) : t.when)); if (o === atlas) asEn(m.lastChild);
+      const m = mk('span', 'main'); m.append(lib('span', 'nm', t.title), o !== atlas ? told(mk('span', 'wh'), [toSay(t.when), o.title], e => { e.textContent = say('{when} · in {story}', {when:dayText(t.when), story:T(o.title)}); }) : day('span', 'wh', t.when));
       b.append(mk('span', 'dot'), m, mk('span', 'go', AHEAD()));
       b.addEventListener('click', () => open(o.id, o.stops.indexOf(t.id)));
       const why = lib('p', 'riff-atlas-because', l.why); why.dataset.wp = ''; why.appendChild(citesOf(l.srcs));
@@ -671,7 +739,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
       const t = EV[h.from === e.id ? h.to : h.from], o = homeOf(t.id, atlas); if (!o) return;
       if (!i) threads.appendChild(mk('h3', 'label', say('Hunches, not proven'))).dataset.part = 'hunches';
       const box = mk('div', 'riff-hunch'), to = h.from === e.id,
-        go = btn('riff-hunch-go', (o === atlas ? (to ? say('To: {event}', {event:t.title}) : say('From: {event}', {event:t.title})) : to ? say('To: {event} · in {story}', {event:t.title, story:o.title}) : say('From: {event} · in {story}', {event:t.title, story:o.title})) + ' ' + AHEAD());
+        go = told(btn('riff-hunch-go'), [t.title, o.title], b => { const event = T(t.title), story = T(o.title); b.textContent = (o === atlas ? (to ? say('To: {event}', {event}) : say('From: {event}', {event})) : to ? say('To: {event} · in {story}', {event, story}) : say('From: {event} · in {story}', {event, story})) + ' ' + AHEAD(); });
       go.dataset.hover = 'tone'; go.addEventListener('click', () => open(o.id, o.stops.indexOf(t.id)));
       box.append(go, hunchBody(h)); threads.appendChild(box);
     });
@@ -679,7 +747,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const used = new Set([e.id, ...hole.slice(-12).map(h => h.id)]), listed = new Set([e.id]); for (const l of LINKS) if (l.from === e.id) listed.add(l.to); else if (l.to === e.id) listed.add(l.from);
     listed.forEach(id => used.add(id)); const doors = doorsFor(e, listed), hall = mk('div', 'riff-atlas-threads'); let shown = 4;
     const door = (id, foot) => { const t = EV[id], o = homeOf(id, atlas), b = btn('riff-atlas-thread'); b.dataset.id = id; b.dataset.hover = 'float'; b.style.setProperty('--other', o.color);
-      const m = mk('span', 'main'); m.append(lib('span', 'nm', t.title), mk('span', 'wh', o !== atlas ? say('{when} · in {story}', {when:t.when, story:o.title}) : t.when)); if (o === atlas) asEn(m.lastChild); b.append(mk('span', 'dot'), m, mk('span', 'go', AHEAD())); b.addEventListener('click', () => open(o.id, o.stops.indexOf(id))); hall.append(b, foot); };
+      const m = mk('span', 'main'); m.append(lib('span', 'nm', t.title), o !== atlas ? told(mk('span', 'wh'), [toSay(t.when), o.title], e => { e.textContent = say('{when} · in {story}', {when:dayText(t.when), story:T(o.title)}); }) : day('span', 'wh', t.when)); b.append(mk('span', 'dot'), m, mk('span', 'go', AHEAD())); b.addEventListener('click', () => open(o.id, o.stops.indexOf(id))); hall.append(b, foot); };
     const fillHall = () => {
       hall.textContent = ''; doors.forEach(d => used.add(d.id));
       if (doors.length){ hall.appendChild(mk('h3', 'label', say('Told in the same article'))); doors.slice(0, shown).forEach(d => { const o = homeOf(d.id, atlas); door(d.id, doorQuote(d.l, d.back ? null : () => open(o.id, o.stops.indexOf(d.id)))); });
@@ -690,8 +758,8 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
 
     const nav = mk('div', 'riff-atlas-nav');
     const prev = btn('riff-atlas-step', BEHIND() + say('Back')); prev.dataset.hover = 'float'; prev.disabled = at === 0; prev.addEventListener('click', () => go(at - 1));
-    const next = btn('riff-atlas-key', at === n - 1 ? say('Back to the atlas') : say('Next: {event}', {event:EV[atlas.stops[at + 1]].title}));
-    next.dataset.hover = 'float'; next.title = next.textContent; next.addEventListener('click', () => go(at === n - 1 ? -1 : at + 1));
+    const then = at === n - 1 ? null : EV[atlas.stops[at + 1]].title, next = told(btn('riff-atlas-key'), [then], b => { b.title = b.textContent = !then ? say('Back to the atlas') : say('Next: {event}', {event:T(then)}); });
+    next.dataset.hover = 'float'; next.addEventListener('click', () => go(at === n - 1 ? -1 : at + 1));
     nav.append(prev, next);
 
     const aloud = listenBtn(() => [e.title + '. ' + e.when + '. ' + e.place + '.', e.lines[atlas.id],
@@ -746,7 +814,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const top = mk('p', 'sum', say('Your trail: {events, plural, one {# event} other {# events}}, {stories, plural, one {# story} other {# stories}}, {years, plural, one {# year} other {# years}}, {distance}', {events:ids.length, stories, years, distance:window.__lang.far(mi*KM, 10)}));
     const clear = btn('linkbtn', say('Start over')); clear.addEventListener('click', () => { hole = hole.slice(-1); sync(); }); top.append(' ', clear);
     const row = mk('p', 'steps'), last = hole.slice(-5, -1); if (hole.length > 5) row.append(mk('span', null, '\u2026 '));
-    last.forEach((h, i) => { const b = asEn(inLink('linkbtn', EV[h.id].title, '#a/' + h.a + '/' + h.id, () => { const o = ATLAS.get(h.a); open(o.id, o.stops.indexOf(h.id)); })); if (i) row.append(' \u203a '); row.appendChild(b); });
+    last.forEach((h, i) => { const b = ours(inLink('linkbtn', EV[h.id].title, '#a/' + h.a + '/' + h.id, () => { const o = ATLAS.get(h.a); open(o.id, o.stops.indexOf(h.id)); }), EV[h.id].title); if (i) row.append(' \u203a '); row.appendChild(b); });
     box.append(top, row); return box;
   }
   function doorsFor(e, used){
@@ -824,7 +892,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     if (!on || atlas || e.buttons || e.pointerType === 'touch'){ tip.hidden = true; return; }
     const now = performance.now(); if (now - tipAt < 40) return; tipAt = now;
     const id = nearEvent(e.clientX, e.clientY); g.canvas.style.cursor = id ? 'pointer' : ''; tip.hidden = !id; if (!id) return;
-    const o = stage.getBoundingClientRect(); tip.textContent = ''; tip.append(lib('b', null, EV[id].title), lib('span', null, `${EV[id].when} \u00b7 ${HOMES.get(id)[0].title}`));
+    const o = stage.getBoundingClientRect(); tip.textContent = ''; tip.append(lib('b', null, EV[id].title), dayAt(null, EV[id].when, HOMES.get(id)[0].title));
     tip.style.transform = `translate3d(${Math.round(Math.min(e.clientX - o.left + 14, o.width - 270))}px,${Math.round(e.clientY - o.top + 16)}px,0)`;
   });
   g.canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
@@ -834,9 +902,9 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const st = chainSteps().map(s => EV[s.id]);
     marks = st.map((e, i) => {
       const el = btn('riff-atlas-mark shaped' + (i === 0 || i === st.length - 1 ? ' end' : '')); el.dataset.hover = 'float'; el.style.setProperty('--atlas', HOMES.get(e.id)[0].color);
-      el.append(mk('span', 'n shape-circle', String(i + 1)), lib('span', 'riff-atlas-tag', e.title));
-      const words = () => el.setAttribute('aria-label', say('Step {n}: {event}, {when}', {n:i + 1, event:e.title, when:e.when})); words(); el.addEventListener('click', () => goStep(i));
-      el.classList.add('behind'); layer.appendChild(el); return {el, words, v:vec(e.lat, e.lon), x:NaN, y:NaN, shown:null, i};
+      el.append(mk('span', 'n shape-circle', String(i + 1)), nameTag(e.title));
+      const words = () => el.setAttribute('aria-label', say('Step {n}: {event}, {when}', {n:i + 1, event:T(e.title), when:dayText(e.when)})); words(); el.addEventListener('click', () => goStep(i));
+      el.classList.add('behind'); layer.appendChild(el); return {el, words, get name0(){ return T(e.title); }, set name0(v){}, v:vec(e.lat, e.lon), x:NaN, y:NaN, shown:null, i};
     });
     spread(st);
   }
@@ -868,26 +936,26 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   document.addEventListener('keydown', () => { lastDown = null; }, true);
   function picker(label, id, onPick){
     const box = mk('div', 'riff-chain-field'), key = 'chain-pick-' + (++pickN), lab = mk('label', null, label), inp = mk('input'), list = mk('ul'); lab.htmlFor = key; inp.id = key; list.id = key + '-list'; list.hidden = true;
-    inp.type = 'text'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.placeholder = say('Type a place, a person or a year'); inp.value = id ? EV[id].title : '';
+    inp.type = 'text'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.placeholder = say('Type a place, a person or a year'); let mine = ''; const name = () => { mine = inp.value = id ? T(EV[id].title) : ''; }; told(inp, [id && EV[id].title], () => { if (inp.value === mine && document.activeElement !== inp) name(); }, true);
     list.setAttribute('role', 'listbox'); for (const [k, v] of [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-expanded', 'false'], ['aria-controls', list.id]]) inp.setAttribute(k, v);
     let hits = [], cur = -1;
     const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); cur = -1; };
     const mark = i => { cur = i; [...list.querySelectorAll('[role=option]')].forEach((li, k) => { li.setAttribute('aria-selected', String(k === i)); if (k === i){ inp.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({block:'nearest'}); } }); };
     const take = i => { if (hits[i]){ close(); onPick(hits[i]); } };
     const show = () => {
-      const q = (g.fold ? g.fold(inp.value) : inp.value.toLowerCase()).trim(), words = inp.value === (id ? EV[id].title : '') ? [] : q.split(/\s+/).filter(Boolean), f = t => g.fold ? g.fold(t) : t.toLowerCase();
+      const q = (g.fold ? g.fold(inp.value) : inp.value.toLowerCase()).trim(), words = inp.value === mine ? [] : q.split(/\s+/).filter(Boolean), f = t => g.fold ? g.fold(t) : t.toLowerCase();
       const ask = words.filter(w => !/^(the|a|an|of|and|in|on|at|to|for|by|with|from|when|did|was|were|is|who|what|how)$/.test(w)), use = ask.length ? ask : words;
-      const near = use.map(w => EVENTS.map(k => { const h = hay(k, f); return h.title.includes(w) ? 6 : h.card.includes(w) ? 3 : h.more.includes(w) ? 1 : 0; }));
+      const near = use.map(w => EVENTS.map(k => { const h = hay(k, f), t = known(EV[k].title); return h.title.includes(w) || (t && f(t.s).includes(w)) ? 6 : h.card.includes(w) ? 3 : h.more.includes(w) ? 1 : 0; }));
       const got = new Map(EVENTS.map((k, n) => [k, near.filter(r => r[n]).length])), pts = new Map(EVENTS.map((k, n) => [k, got.get(k)*10 + near.reduce((t, r) => t + r[n], 0)]));
       let need = use.length; hits = EVENTS.filter(k => got.get(k) >= need); while (!hits.length && need > 1){ need--; hits = EVENTS.filter(k => got.get(k) >= need); } const loose = use.length > 1 && need < use.length && hits.length; if (use.length) hits.sort((a, b) => pts.get(b) - pts.get(a));
       hits = hits.slice(0, loose ? 8 : 40); list.textContent = ''; if (loose){ const li = mk('li', 'none', say('Nothing has all of those words. The nearest:')); li.setAttribute('role', 'presentation'); list.appendChild(li); }
-      hits.forEach((k, i) => { const li = mk('li'); li.id = key + '-' + i; li.setAttribute('role', 'option'); li.append(lib('b', null, EV[k].title), lib('span', null, `${EV[k].when} \u00b7 ${HOMES.get(k)[0].title}`));
+      hits.forEach((k, i) => { const li = mk('li'); li.id = key + '-' + i; li.setAttribute('role', 'option'); li.append(lib('b', null, EV[k].title), dayAt(null, EV[k].when, HOMES.get(k)[0].title));
         li.addEventListener('pointerdown', e => e.preventDefault()); li.addEventListener('click', () => take(i)); list.appendChild(li); });
       if (!hits.length) list.appendChild(mk('li', 'none', say('Nothing on the shelf matches that yet.')));
       list.hidden = false; inp.setAttribute('aria-expanded', 'true'); if (words.length && hits.length) mark(0);
     };
     inp.addEventListener('focus', () => { inp.select(); show(); }); inp.addEventListener('input', show);
-    const leave = () => { close(); inp.value = id ? EV[id].title : ''; }; leave.box = box;
+    const leave = () => { close(); name(); }; leave.box = box;
     inp.addEventListener('blur', e => { if (inTongue(e.relatedTarget) || (!e.relatedTarget && inTongue(lastDown))) letGo = leave; else leave(); });
     box.typed = () => letGo === leave || document.activeElement === inp ? {value:inp.value, open:!list.hidden, cur, top:list.scrollTop, focus:document.activeElement === inp, a:inp.selectionStart, z:inp.selectionEnd} : null;
     box.type = t => { inp.value = t.value; if (t.focus && document.activeElement !== inp){ inp.focus({preventScroll:true}); inp.value = t.value; } if (t.focus) inp.setSelectionRange(t.a, t.z); else letGo = leave; if (t.open){ show(); if (t.cur >= 0 && t.cur < hits.length) mark(t.cur); list.scrollTop = t.top; } else close(); };
@@ -903,9 +971,9 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   }
   function chainBox(){
     const box = mk('section', 'riff-chain-box'); box.setAttribute('aria-label', say('Connect two events')); const st = chainSteps(), ok = st.length > 1;
-    box.append(mk('p', 'riff-atlas-kick', say('Everything is connected')), mk('h2', 'riff-atlas-h', ok ? say('From {from} to {to}', {from:low(EV[st[0].id].title), to:low(EV[st[st.length - 1].id].title)}) : say('Pick any two moments')));
+    box.append(mk('p', 'riff-atlas-kick', say('Everything is connected')), ok ? fromTo(st[0].id, st[st.length - 1].id) : mk('h2', 'riff-atlas-h', say('Pick any two moments')));
     if (ok){
-      const by = st.slice(1, -1).map((s, i) => asEn(inLink('linkbtn', EV[s.id].title, hrefOf(s.id), () => { walking = true; touring = false; reach = Infinity; step = i + 1; sync(); }))), spots = by.map((b, i) => slotAt(i));
+      const by = st.slice(1, -1).map((s, i) => ours(inLink('linkbtn', EV[s.id].title, hrefOf(s.id), () => { walking = true; touring = false; reach = Infinity; step = i + 1; sync(); }), EV[s.id].title)), spots = by.map((b, i) => slotAt(i));
       if (by.length) box.appendChild(weave(mk('p', 'riff-chain-way'), say('By way of {events}.', {events:spots.length < 2 ? spots[0] : say('{a} and {b}', {a:commas(spots.slice(0, -1)), b:spots[spots.length - 1]})}), ...by));
       box.appendChild(mk('p', 'riff-chain-sum', say('{gap}. {links}', {gap:gapText(chain), links:tallyText(chain)})));
     } else if (chain && chain.from && chain.to) box.appendChild(mk('p', 'riff-chain-sum', chain.from === chain.to ? say('That is the same event twice.') : say('Nothing joins these two yet.')));
@@ -913,11 +981,13 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     go1.disabled = !ok; go1.addEventListener('click', tour); any.addEventListener('click', () => { surprise(); sync(); }); acts.append(go1, any);
     box.append(acts, mk('h3', 'label', say('Or connect any two moments')), pickers()); return box;
   }
+  const fromTo = (a, b) => told(mk('h2', 'riff-atlas-h'), [EV[a].title, EV[b].title], e => { const nm = id => known(EV[id].title) ? T(EV[id].title) : low(EV[id].title); e.textContent = say('From {from} to {to}', {from:nm(a), to:nm(b)}); });
   const low = t => t.replace(/^(The|A|An) (?=\S)/, w => w.toLowerCase());
   const VERB = {get led(){ return [say('set off'), say('was set off by')]; }, get ended(){ return [say('ended'), say('was ended by')]; }, get fed(){ return [say('went into'), say('drew on')]; }, get part(){ return [say('played a part in'), say('was shaped in part by')]; }};
   function doorQuote(l, go){
     if (l.how === 'same'){ const q = mk('p', 'riff-door-q', say('Wikipedia tells both in one article: {article}.', {article:l.name}) + ' '); q.appendChild(citesOf(l.srcs)); return q; }
-    const p = lib('p', 'riff-door-q'), i = l.quote.indexOf(l.name); p.append(document.createTextNode('\u201c' + l.quote.slice(0, i)), go ? inLink('linkbtn in', l.name, hrefOf(l.to), go) : lib('b', null, l.name), document.createTextNode(l.quote.slice(i + l.name.length) + '\u201d ')); p.appendChild(citesOf(l.srcs)); return p;
+    const p = mk('p', 'riff-door-q'), i = l.quote.indexOf(l.name), a = document.createTextNode(''), z = document.createTextNode(''), n = go ? inLink('linkbtn in', l.name, hrefOf(l.to), go) : mk('b', null, l.name); p.append(a, n, z); p.appendChild(citesOf(l.srcs));
+    return told(p, [[l.quote, l.name]], () => { const k = known(l.quote, l.name), s = k ? k.s : l.quote, [x, y] = k ? k.at || [s.length, s.length] : [i, i + l.name.length], lost = k && !k.at; a.data = '\u201c' + s.slice(0, x) + (lost ? '\u201d ' : ''); n.textContent = lost ? l.name : s.slice(x, y); z.data = lost ? ' ' : s.slice(y) + '\u201d '; speaks(p, k ? tale.code : 'en'); });
   }
   function joint(via){
     const li = mk('li', 'joint via-' + via.type);
@@ -925,14 +995,14 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     if (via.type === 'proven'){ li.append(lib('p', 'why', via.l.why)); const c = mk('p', 'cites'); c.appendChild(citesOf(via.l.srcs)); li.appendChild(c); }
     else if (via.type === 'named') li.appendChild(doorQuote(via.l));
     else if (via.type === 'hunch') li.appendChild(hunchBody(via.l));
-    else li.appendChild(weave(mk('p', 'why'), say('Both are told in {story}. Nothing here says one caused the other.', {story:slotAt(0)}), asEn(inLink('linkbtn', via.atlas.title, '#a/' + via.atlas.id, () => open(via.atlas.id, -1)))));
+    else li.appendChild(weave(mk('p', 'why'), say('Both are told in {story}. Nothing here says one caused the other.', {story:slotAt(0)}), ours(inLink('linkbtn', via.atlas.title, '#a/' + via.atlas.id, () => open(via.atlas.id, -1)), via.atlas.title)));
     return li;
   }
   function chainPage(){
     const back = btn('riff-back', BEHIND() + say('All connections')); back.dataset.hover = 'float'; back.addEventListener('click', toMap);
     const head = mk('header', 'riff-atlas-head'), last = chain.steps.length - 1, onTour = touring && last > 0;
     head.append(mk('p', 'riff-atlas-kick', onTour ? say('Step {n} of {total}', {n:step + 1, total:last + 1}) : last > 0 ? say('Connection · {gap}', {gap:gapText(chain)}) : say('Connection · pick two events')));
-    if (onTour) head.appendChild(mk('h2', 'riff-atlas-h', say('From {from} to {to}', {from:low(EV[chain.from].title), to:low(EV[chain.to].title)}))); else head.appendChild(pickers());
+    if (onTour) head.appendChild(fromTo(chain.from, chain.to)); else head.appendChild(pickers());
     if (last > 0 && !onTour) head.appendChild(mk('p', 'riff-chain-sum', tallyText(chain)));
     const acts = mk('div', 'riff-atlas-acts'), any = btn('riff-atlas-step', say('Surprise me')), out = btn('riff-atlas-step', noHunch ? say('Allow hunches') : say('Leave hunches out')); any.dataset.hover = out.dataset.hover = 'float'; out.setAttribute('aria-pressed', String(noHunch));
     any.addEventListener('click', () => { surprise(); sync(); }); out.addEventListener('click', () => { noHunch = !noHunch; connect(chain.from, chain.to); sync(); }); acts.append(any, out);
@@ -942,17 +1012,17 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     chain.steps.forEach((s, i) => {
       if (i > reach) return; const e = EV[s.id], home = HOMES.get(s.id)[0]; if (s.via) ol.appendChild(joint(s.via));
       const li = mk('li', 'event' + (i === step ? ' now' : '')); li.style.setProperty('--atlas', home.color);
-      const b = btn('riff-atlas-stop'); b.dataset.hover = 'tone'; b.setAttribute('aria-expanded', String(i === step)); const main = mk('span', 'main'); main.append(lib('span', 'nm', e.title), lib('span', 'wh', e.when + ' \u00b7 ' + e.place)); b.append(mk('span', 'n shape-circle', String(i + 1)), main); b.addEventListener('click', () => goStep(i)); li.appendChild(b);
+      const b = btn('riff-atlas-stop'); b.dataset.hover = 'tone'; b.setAttribute('aria-expanded', String(i === step)); const main = mk('span', 'main'); main.append(lib('span', 'nm', e.title), dayAt('wh', e.when, e.place)); b.append(mk('span', 'n shape-circle', String(i + 1)), main); b.addEventListener('click', () => goStep(i)); li.appendChild(b);
       if (i === step){
         const more = mk('div', 'more'); more.append(lib('p', 'why', e.lines[home.id])); const c = mk('p', 'cites'); c.appendChild(citesOf((e.cites || {})[home.id])); more.appendChild(c);
-        const read = btn('riff-atlas-step', say('Read it in {story}', {story:home.title})); read.dataset.hover = 'float'; read.addEventListener('click', () => open(home.id, home.stops.indexOf(s.id))); more.appendChild(read); li.appendChild(more);
+        const read = told(btn('riff-atlas-step'), [home.title], b => { b.textContent = say('Read it in {story}', {story:T(home.title)}); }); read.dataset.hover = 'float'; read.addEventListener('click', () => open(home.id, home.stops.indexOf(s.id))); more.appendChild(read); li.appendChild(more);
       }
       ol.appendChild(li);
     });
     root.appendChild(ol);
     if (!onTour) return;
     const foot = mk('div', 'riff-atlas-nav tour');
-    if (reach < last || step < last){ const nx = chain.steps[Math.min(last, step + 1)], t = say('Next: {event}', {event:EV[nx.id].title}), b = Object.assign(btn('riff-atlas-key', t), {title:t}), all = btn('riff-atlas-step', say('Show it all')); b.dataset.hover = all.dataset.hover = 'float'; b.addEventListener('click', onward); all.addEventListener('click', () => walk(-1)); foot.append(b, all); }
+    if (reach < last || step < last){ const nx = chain.steps[Math.min(last, step + 1)], b = told(btn('riff-atlas-key'), [EV[nx.id].title], b => { b.title = b.textContent = say('Next: {event}', {event:T(EV[nx.id].title)}); }), all = btn('riff-atlas-step', say('Show it all')); b.dataset.hover = all.dataset.hover = 'float'; b.addEventListener('click', onward); all.addEventListener('click', () => walk(-1)); foot.append(b, all); }
     else { root.appendChild(mk('p', 'riff-chain-sum', say('That is the whole way: {links} It does not say the first one caused the last.', {links:tallyText(chain)}))); const b = btn('riff-atlas-key', say('Surprise me')), o = btn('riff-atlas-step', say('Go deeper here')); b.dataset.hover = o.dataset.hover = 'float'; b.addEventListener('click', () => { surprise(); tour(); }); const h = HOMES.get(chain.to)[0]; o.addEventListener('click', () => open(h.id, h.stops.indexOf(chain.to))); foot.append(b, o); }
     root.appendChild(foot);
   }
@@ -1067,7 +1137,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   const BUDGET = () => stage.clientWidth < 560 ? 7 : 14, GAP = 62; let seen = null, pool = [], lastPick = 0, held = null, settled = false;
   const poolNow = () => { const k = [...kinds].sort().join() + '|' + lo.toFixed(4) + '|' + hi.toFixed(4); if (seen !== k){ seen = k; pool = !kinds.size ? [] : EVENTS.filter(shows).sort((a, b) => RANK.get(b) - RANK.get(a)); } return pool; };
   function pin(id){
-    const e = EV[id], el = btn('riff-atlas-mark riff-cv-pin named'); el.dataset.hover = 'float'; el.style.setProperty('--atlas', hueOf(id)); el.append(mk('span', 'n', ''), lib('span', 'riff-atlas-tag', e.title)); el.setAttribute('aria-label', `${e.title}, ${e.when}`);
+    const e = EV[id], el = btn('riff-atlas-mark riff-cv-pin named'); el.dataset.hover = 'float'; el.style.setProperty('--atlas', hueOf(id)); el.append(mk('span', 'n', ''), nameTag(e.title)); el.setAttribute('aria-label', `${T(e.title)}, ${dayText(e.when)}`);
     el.addEventListener('click', () => openEvent(id)); el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') hold(id); }); el.addEventListener('pointerleave', () => hold(null)); el.addEventListener('focus', () => { if (el.matches(':focus-visible')) hold(id); }); el.addEventListener('blur', () => hold(null));
     el.classList.add('behind'); layer.appendChild(el); return {id, el, v:VEC.get(id), x:NaN, y:NaN, shown:null, tw:0};
   }
@@ -1149,7 +1219,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
         : later ? say('{n, plural, one {# year later} other {# years later}}.', {n}) : say('{n, plural, =0 {The same year} one {# year earlier} other {# years earlier}}.', {n}))
       : by ? (later ? (same ? say('{n, plural, one {# year after {event}} other {# years after {event}}}, in the same place.', {n, event}) : say('{n, plural, one {# year after {event}} other {# years after {event}}}, {distance} away.', {n, distance, event})) : (same ? say('{n, plural, =0 {The same year as {event}} one {# year before {event}} other {# years before {event}}}, in the same place.', {n, event}) : say('{n, plural, =0 {The same year as {event}} one {# year before {event}} other {# years before {event}}}, {distance} away.', {n, distance, event})))
         : later ? say('{n, plural, one {# year after {event}} other {# years after {event}}}.', {n, event}) : say('{n, plural, =0 {The same year as {event}} one {# year before {event}} other {# years before {event}}}.', {n, event}), nm(best.t));
-    if (story) p.append(' ' + say('Both are in the story {story}.', {story:story.title})); else if (words.length) p.append(' ' + (words.length > 1 ? say('Both speak of “{a}” and “{b}”.', {a:words[0], b:words[1]}) : say('Both speak of “{a}”.', {a:words[0]}))); return p;
+    if (story) p.append(' ', told(mk('span'), [story.title], e => { e.textContent = say('Both are in the story {story}.', {story:T(story.title)}); })); else if (words.length) p.append(' ' + (words.length > 1 ? say('Both speak of “{a}” and “{b}”.', {a:words[0], b:words[1]}) : say('Both speak of “{a}”.', {a:words[0]}))); return p;
   }
   function starters(){ const had = new Set(), out = []; for (const id of EVENTS.filter(id => shows(id) && !passed.includes(id)).sort((a, b) => PROVED.get(b).length - PROVED.get(a).length)){ const k = KOF.get(id).find(k => !kinds.size || kinds.has(k)); if (had.has(k) && (!kinds.size || kinds.size > 3)) continue; had.add(k); out.push(id); if (out.length === 4) break; } return out; }
   function choose(){
@@ -1165,7 +1235,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   const pick0 = pick; pick = function(){
     pick0(); if (!isHome()) return; const been = new Set(read.map(r => r.id)), some = read.length > 0 && !far;
     for (const m of marks){ const n = spot(m.id).length - 1, tag = m.el.querySelector('.riff-atlas-tag'), c = tag.querySelector('.more'), t = n ? `+${n}` : ''; m.el.classList.toggle('riff-rd-been', been.has(m.id)); m.el.classList.toggle('riff-rd-next', picks.includes(m.id));
-      { const event = EV[m.id].title, when = EV[m.id].when, next = picks.includes(m.id);
+      { const event = T(EV[m.id].title), when = dayText(EV[m.id].when), next = picks.includes(m.id);
         m.el.setAttribute('aria-label', !next ? (n ? say('{event}, {when}, and {n} more here', {event, when, n}) : `${event}, ${when}`) : some ? (n ? say('Read next: {event}, {when}, and {n} more here', {event, when, n}) : say('Read next: {event}, {when}', {event, when})) : n ? say('Start here: {event}, {when}, and {n} more here', {event, when, n}) : say('Start here: {event}, {when}', {event, when})); }
       if ((c ? c.textContent : '') !== t){ if (c) c.remove(); if (t) tag.append(mk('span', 'more', t)); m.tw = 0; tagsDue = true; } }
   };
@@ -1177,7 +1247,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   function ask(ids, cx, cy, by, again){
     askedBy = by; asking = [ids, cx, cy, by]; const o = stage.getBoundingClientRect(), hd = mk('p', 'hd', say('{n, plural, one {# event} other {# events}} here', {n:ids.length})), x = btn('x', '\u00d7'); x.setAttribute('aria-label', say('Close')); x.dataset.hover = 'tone'; x.addEventListener('click', () => shutPile(true)); pile.textContent = '';
     const top = mk('div', 'top'); top.append(hd, x); const ul = mk('ul'); pile.setAttribute('aria-label', hd.textContent); const been = new Set(read.map(r => r.id));
-    for (const id of ids.sort((a, b) => (EV[a].years || [0])[0] - (EV[b].years || [0])[0])){ const li = mk('li'), b = btn('row'); b.dataset.hover = 'tone'; b.style.setProperty('--hue', hueOf(id)); const m = mk('span', 'main'); m.append(lib('b', null, EV[id].title), mk('span', null, been.has(id) ? say('{when} · read', {when:EV[id].when}) : EV[id].when)); if (!been.has(id)) asEn(m.lastChild); b.append(mk('i', been.has(id) ? 'been' : ''), m); b.addEventListener('click', () => openEvent(id)); li.appendChild(b); ul.appendChild(li); }
+    for (const id of ids.sort((a, b) => (EV[a].years || [0])[0] - (EV[b].years || [0])[0])){ const li = mk('li'), b = btn('row'); b.dataset.hover = 'tone'; b.style.setProperty('--hue', hueOf(id)); const m = mk('span', 'main'); m.append(lib('b', null, EV[id].title), been.has(id) ? told(mk('span'), [toSay(EV[id].when)], e => { e.textContent = say('{when} · read', {when:dayText(EV[id].when)}); }) : day('span', null, EV[id].when)); b.append(mk('i', been.has(id) ? 'been' : ''), m); b.addEventListener('click', () => openEvent(id)); li.appendChild(b); ul.appendChild(li); }
     pile.append(top, ul); pile.hidden = false; tip.hidden = true; const w = pile.offsetWidth, h = pile.offsetHeight, X = Math.max(12, Math.min(o.width - w - 12, cx - o.left + 14)), Y = Math.max(12, Math.min(o.height - h - 12, cy - o.top - 20)); pile.style.transform = `translate3d(${Math.round(X)}px,${Math.round(Y)}px,0)`; if (again) return; pileFrom = {lat:g.view.lat, lon:g.view.lon, dist:g.view.dist}; pile.focus({preventScroll:true});
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pile.hidden){ e.stopPropagation(); shutPile(true); } }, true);
@@ -1189,7 +1259,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const box = mk('section', 'riff-rd-next-box'), some = read.length > 0 && !far; box.setAttribute('aria-label', some ? say('Read next') : say('Start here'));
     box.append(mk('h2', 'riff-atlas-h', some ? say('Read next') : far ? say('Somewhere new') : say('Pick a place on the map')), mk('p', 'riff-atlas-sub', some ? (narrowed() ? say('Picked from {n, plural, one {the event} other {the # events}} you have read, within what you chose.', {n:read.length}) : say('Picked from {n, plural, one {the event} other {the # events}} you have read.', {n:read.length})) : far ? say('Nothing you chose is close to what you have read, so here is a fresh start.') : say('Click any city, river, range or country on the map and see everything that happened there. To see stories on the map, pick a topic in the menu.')));
     if (!some && !far) box.appendChild(mk('h3', 'label', say('Good places to start')));
-    const list = mk('div', 'riff-atlas-threads'); for (const id of picks){ const e = EV[id], b = btn('riff-atlas-thread'); b.dataset.hover = 'float'; b.style.setProperty('--other', hueOf(id)); const m = mk('span', 'main'); m.append(lib('span', 'nm', e.title), lib('span', 'wh', e.when + ' \u00b7 ' + e.place)); b.append(mk('span', 'dot'), m, mk('span', 'go', AHEAD())); b.addEventListener('click', () => openEvent(id)); list.appendChild(b); const w = some ? why(id) : null; if (w) list.appendChild(w);
+    const list = mk('div', 'riff-atlas-threads'); for (const id of picks){ const e = EV[id], b = btn('riff-atlas-thread'); b.dataset.hover = 'float'; b.style.setProperty('--other', hueOf(id)); const m = mk('span', 'main'); m.append(lib('span', 'nm', e.title), dayAt('wh', e.when, e.place)); b.append(mk('span', 'dot'), m, mk('span', 'go', AHEAD())); b.addEventListener('click', () => openEvent(id)); list.appendChild(b); const w = some ? why(id) : null; if (w) list.appendChild(w);
       for (const [ev, v] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) b.addEventListener(ev, () => { const p = marks.find(m => m.id === id); if (p) p.el.classList.toggle('lit', v); }); }
     box.appendChild(list); const acts = mk('div', 'riff-atlas-acts'), other = btn('riff-atlas-step', say('Show me others')); other.dataset.hover = 'float'; other.addEventListener('click', () => { passed.push(...picks); scrollKeep = true; render(); }); acts.appendChild(other); box.appendChild(acts);
     const been = holeBox(); if (been) box.appendChild(been); return box;
@@ -1449,14 +1519,14 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
       if (go){
         const raw = under(dec(go[1])), t = keyIn(D.t, raw), frag = go[3] && dec(go[3]);
         if (/redlink=1/.test(go[2] || '')) return kids(n, mk('span'), D); if (isAside(raw, D)) return kids(n, away(mk('a'), D.at + '/wiki/' + go[1]), D);
-        const a = kids(n, mk('a', 'wk-link'), D); a.href = hrefFor(t) ; if (t === D.t && frag){ a.addEventListener('click', e => { e.preventDefault(); const to = root.querySelector('#' + CSS.escape('wk-' + frag)); if (to) scrollToY(top() + to.getBoundingClientRect().top - ceiling() - 16, true); }); return a; }
+        const a = kids(n, mk('a', 'wk-link'), D); a.href = hrefFor(t) ; if (t === D.t && frag){ a.addEventListener('click', e => { e.preventDefault(); const to = root.querySelector('#' + CSS.escape('wk-' + frag)); if (to){ openFold(to); scrollToY(top() + to.getBoundingClientRect().top - ceiling() - 16, true); } }); return a; }
         a.dataset.t = t; if (frag) a.dataset.frag = frag; return a;
       }
       const u = safe(/^\/[^/]/.test(h) ? D.at + h : h); return u && !h.startsWith('#') ? kids(n, away(mk('a', 'wk-out'), u.href), D) : kids(n, mk('span'), D);
     }
     const map = T === 'DIV' && spotted(n, D); if (map) return map;
     if (!OK.has(T)) return kids(n, document.createDocumentFragment(), D);
-    const el = document.createElement(/^(CENTER|FONT|BIG)$/.test(T) ? 'span' : T === 'H1' ? 'h2' : T); for (const c of n.classList) if (KEEP.has(c)) el.classList.add('wk-' + c); else if (c === 'rellink') el.classList.add('wk-hatnote'); if (n.id && !/^mw/.test(n.id)) el.id = 'wk-' + n.id; for (const k of ['colspan', 'rowspan', 'lang', 'dir', 'start', 'scope', 'datetime']) if (n.hasAttribute(k)) el.setAttribute(k, n.getAttribute(k));
+    const el = document.createElement(/^(CENTER|FONT|BIG)$/.test(T) ? 'span' : T === 'H1' ? 'h2' : T); for (const c of n.classList) if (KEEP.has(c)) el.classList.add('wk-' + c); else if (c === 'rellink') el.classList.add('wk-hatnote'); else if (/^(infobox_v\d|sinottico|taxobox)/.test(c)) el.classList.add('wk-facts'); if (n.id && !/^mw/.test(n.id)) el.id = 'wk-' + n.id; for (const k of ['colspan', 'rowspan', 'lang', 'dir', 'start', 'scope', 'datetime']) if (n.hasAttribute(k)) el.setAttribute(k, n.getAttribute(k));
     kids(n, el, D); if (T === 'TABLE' && !n.parentElement.closest('table')){ const s = mk('div', 'wk-wide'); s.appendChild(el); return s; } if (/^(DIV|SPAN|P|UL|FIGURE|LI)$/.test(T) && !el.childNodes.length) return null; return el;
   }
   const BACK = /^(notes?|references|citations|sources|bibliography|further reading|external links|notes and references|references and notes|footnotes|works cited|explanatory notes|general and cited references)\b/i;
@@ -1472,9 +1542,19 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
       if (name && isBack(sec, name, D)){ const d = mk('details', 'wk-back'); d.appendChild(mk('summary', null, name)); d.addEventListener('toggle', () => { if (d.open && d.childNodes.length === 1){ const c = clean(sec, D); if (c){ const hh = c.querySelector('h2'); if (hh) hh.remove(); d.appendChild(c); } } }); out.appendChild(d); continue; }
       const c = clean(sec, D); if (!c || !c.textContent.trim()) continue; out.appendChild(c); const hh = c.querySelector('h2'); if (hh) heads.push(hh);
     }
-    const box = out.querySelector('.wk-infobox'); if (box){ const w = box.closest('.wk-wide'), first = [...out.querySelectorAll('section > p')].find(p => p.textContent.trim().length > enough); if (w && first) first.after(w); }
-    return {el:out, heads};
+    const box = out.querySelector('.wk-infobox, .wk-facts'); if (box){ const w = box.closest('.wk-wide') || box, first = [...out.querySelectorAll('section > p')].find(p => p.textContent.trim().length > enough); if (w && first) first.after(w); }
+    openOnWords(out, spaced(D.title), enough); return {el:out, heads};
   }
+  function openOnWords(out, title, enough){
+    const lead = out.querySelector(':scope > section'), first = lead && [...lead.children].find(p => p.nodeName === 'P' && p.textContent.trim().length > enough); if (!first) return; const before = [];
+    for (const n of lead.children){ if (n === first) break; if (n.matches('p,figure,.wk-hatnote,.wk-map,.wk-gallery')) continue; if (n.querySelector('table') || !n.querySelector('.wk-pic') && n.textContent.trim().length > 200) before.push(n); }
+    for (const n of before){ const name = headingOf(n, title); if (!name){ lead.append(n); continue; } const d = mk('details', 'wk-back wk-fold'); d.append(mk('summary', null, name), n); d.addEventListener('toggle', () => { if (!art || !d.isConnected) return; places(); if (turning) carryOn(turning); }); lead.append(d); }
+  }
+  function headingOf(n, title){
+    const line = x => { let s = ''; (function go(k){ for (const c of k.childNodes){ if (c.nodeName === 'BR' && s.trim()) return true; if (c.nodeType === 3) s += c.data; else if (c.nodeType === 1 && !c.matches('.wk-ref,.wk-held') && go(c)) return true; } })(x); return s.replace(/\s+/g, ' ').trim(); };
+    for (const x of n.querySelectorAll('caption,h3,h4,h5,h6,tr > :is(th,td):only-child,dt,b')){ if (x.querySelector('table,ul,ol,.wk-infobox-caption') || x.matches('.wk-infobox-caption')) continue; const s = line(x); if (s.length > 1 && s.length <= 100 && /\p{L}/u.test(s) && s !== title){ if (!x.querySelector('a,button,img')){ const w = document.createTreeWalker(x, 5), out = []; let c, seen = ''; while ((c = w.nextNode())){ if (c.nodeType === 3){ seen += c.data; out.push(c); } else if (c.nodeName === 'BR'){ out.push(c); if (seen.trim()) break; } } for (const c of out) c.remove(); if (!x.textContent.trim()) (x.closest('tr') && x.nodeName !== 'B' ? x.closest('tr') : x).remove(); } return s; } } const own = !n.querySelector('table') && [...n.querySelectorAll('div')].find(x => !x.querySelector('div,p') && line(x)), s = own ? line(own) : ''; return s.length > 1 && s.length <= 100 ? s : '';
+  }
+  const inFold = x => { const f = x.closest('.wk-fold:not([open])'); return f && !x.closest('.wk-fold > summary') ? f : null; }, openFold = x => { const f = inFold(x); if (f) f.open = true; };
   function note(b, id, D){
     const open = b.getAttribute('aria-expanded') === 'true'; for (const x of root.querySelectorAll('.wk-note')) x.remove(); for (const x of root.querySelectorAll('.wk-ref[aria-expanded="true"]')) x.setAttribute('aria-expanded', 'false'); if (open) return;
     const li = D.src.getElementById(id), body = li && (li.querySelector('.mw-reference-text, .reference-text') || li), box = mk('div', 'wk-note'); box.setAttribute('role', 'note'); box.append(mk('b', null, b.textContent)); const c = body && clean(body, D); box.append(c || mkSay('span', null, () => LG.say('This note is only on Wikipedia.')));
@@ -1517,7 +1597,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   async function places(){
     const laid = laidIn(); if (laid){ clearTimeout(settleT); busyAt++; lay(laid); return; } if (laidOn){ unlay(); shownKey = ''; }
     clearTimeout(settleT); if (!art || !art.links) return; const my = ++busyAt, mine = art, now = () => my === busyAt && art === mine; let links = art.links;
-    if (!wide2){ const hi = small() ? stage.getBoundingClientRect().bottom : ceiling(), lo = innerHeight; const i = links.findIndex(a => a.getBoundingClientRect().bottom > hi), seen = i < 0 ? [] : links.slice(i, i + 120).filter(a => { const r = a.getBoundingClientRect(); return r.height && r.top < lo && r.bottom > hi; }); if (seen.some(a => !oursOf(a.dataset.t).length && !spots.has(under(a.dataset.t)))) await locate([...seen, ...links.slice(i + seen.length)].map(a => a.dataset.t)); if (!now()) return; links = seen; }
+    if (!wide2){ if (root.querySelector('.wk-fold:not([open])')) links = links.filter(a => !inFold(a)); const hi = small() ? stage.getBoundingClientRect().bottom : ceiling(), lo = innerHeight; const i = links.findIndex(a => a.getBoundingClientRect().bottom > hi), seen = i < 0 ? [] : links.slice(i, i + 120).filter(a => { const r = a.getBoundingClientRect(); return r.height && r.top < lo && r.bottom > hi; }); if (seen.some(a => !oursOf(a.dataset.t).length && !spots.has(under(a.dataset.t)))) await locate([...seen, ...links.slice(i + seen.length)].map(a => a.dataset.t)); if (!now()) return; links = seen; }
     else { paintStrip(null); for (let left = true; left && now();){ const n = spots.size; await locate(links.map(a => a.dataset.t)); left = spots.size > n; } if (!now()) return; }
     dress(); const {all, few} = gather(links, wide2 ? 40 : 9), key = wide2 + few.map(s => s.t).join('|'); paintStrip(all.length, few.length); if (key === shownKey) return; shownKey = key;
     const stay = new Map(ghosts.filter(m => m.t && few.some(s => s.t === m.t) && m.el.classList.contains('many') === wide2).map(m => [m.t, m])); for (const gh of ghosts) if (!stay.has(gh.t) || stay.get(gh.t) !== gh) gh.el.remove(); ghosts = [...stay.values()]; live = few; let fresh = 0;
@@ -1569,14 +1649,19 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   async function linkedPlaces(e){ await relink(e); try { const D = await load(e.wiki), by = new Map(); for (const [t, o] of bodyLinks(D)){ const s = oursOf(t).length ? null : spots.get(t); if (!s) continue; const h = by.get(s.t); if (h) h.n += o.n; else by.set(s.t, {...s, n:o.n}); } return [...by.values()].sort((a, b) => b.n - a.n); } catch (x){ return []; } }
 
   const where = () => atlas && at >= 0 ? atlas.id + '/' + atlas.stops[at] : atlas ? atlas.id : '', spotKey = () => where() + '|' + (art ? art.t : '');
-  const partAt = new Map(), leaveAt = () => { const k = spotKey(), el = root.querySelector('.wk'); posOf.set(k, top()); const u = el && turning && turning.el === el && sightLine(turning); partAt.set(k, el && art ? {v:art.shown, at0:spotIn(el), u:u && {i:u.i, gap:u.top - u.eye, part:(u.eye - u.top)/(u.h || 1)}} : null); };
+  const partAt = new Map(), leaveAt = () => { const k = spotKey(), el = root.querySelector('.wk'); posOf.set(k, top()); const u = el && turning && turning.el === el && sightLine(turning); partAt.set(k, el && art ? {v:art.shown, folds:[...el.querySelectorAll('.wk-fold')].map(f => f.open), at0:spotIn(el), u:u && {i:u.i, gap:u.top - u.eye, part:(u.eye - u.top)/(u.h || 1)}} : null); };
   function read(t, frag){ leaveAt(); if (art) trailBack.push(art.t); else trailBack = []; art = {t:under(t), frag}; view = 'globe'; keepArt = true; wide2 = false; sync(); }
   function goBack(){ leaveAt(); const p = trailBack.pop(); art = p ? {t:p} : null; keepArt = true; const y = posOf.get(spotKey()) || 0; if (art) art.y = y; sync(); if (!art) requestAnimationFrame(() => scrollToY(y)); }
   const called = new Map();
   const isPlace = t => t[0] === '@', PLACEKIND = {city:'City', town:'Town', village:'Village', country:'Country', state:'State or region', river:'River', lake:'Lake', peak:'Mountain', island:'Island', range:'Mountain range', plateau:'Plateau', desert:'Desert', plain:'Plain', basin:'Basin', valley:'Valley', delta:'River delta', peninsula:'Peninsula', region:'Region', islands:'Islands', ocean:'Ocean', sea:'Sea', gulf:'Gulf', bay:'Bay', strait:'Strait', sound:'Sound', channel:'Channel', lagoon:'Lagoon', fjord:'Fjord', reef:'Reef', inlet:'Inlet', 'river mouth':'River mouth', coast:'Coast', isthmus:'Isthmus', wetland:'Wetland'}, WET = /^(ocean|sea|gulf|bay|strait|sound|channel|lagoon|fjord|reef|inlet|river mouth|lake|river)$/, placeSaid = t => { const m = mapNames.get(t); return m && m.in === LG.get() ? m.name : spaced(t.split('|')[1]); }, nameOf = t => isPlace(t) ? placeSaid(t) : called.get(t) || spaced(wikiOf(t).title);
   const REACH = {city:r => r <= 4 ? 20 : r <= 8 ? 12 : 8, town:() => 6, village:() => 3, peak:() => 5, lake:() => 10, island:() => 15, sea:() => 25, ocean:() => 400}, kmTo = (a, b, c, d) => { const x = (d - b)*Math.cos((a + c)/2*D2R)*111.2, y = (c - a)*111.2; return Math.hypot(x, y); };
   const mapNames = new Map();
-  const here = p => { const t = '@' + [p.k, p.name, p.id || '', (+p.lat).toFixed(3), (+p.lon).toFixed(3), p.r || 0].join('|'); if (p.shown) mapNames.set(t, {in:LG.get(), name:p.shown}); return read(t); }; const gotPlace = new Map();
+  const here = p => { const t = '@' + [p.k, p.name, p.id || '', (+p.lat).toFixed(3), (+p.lon).toFixed(3), p.r || 0].join('|'); if (p.shown) mapNames.set(t, {in:LG.get(), name:p.shown}); return read(t); };
+  function askNames(){
+    const c = LG.get(), say = window.__detail && window.__detail.nameOf; if (!say || !art || c === 'en') return;
+    for (const t of new Set([art.t, ...trailBack].filter(isPlace))){ const [k, name, id, lat, lon] = t.slice(1).split('|'), en = spaced(name); say({k, id, name:en, lat:+lat, lon:+lon}).then(n => { const m = mapNames.get(t); if (!n || LG.get() !== c || m && m.in === c && (m.name === n || n === en)) return; mapNames.set(t, {in:c, name:n}); if (on && art) sayAgain(); }, () => {}); }
+  }
+  window.addEventListener('atlobe:names', askNames); const gotPlace = new Map();
   const HOW = {
     river:q => !q.n && !q.m ? LG.say('English Wikipedia pins nothing within about {distance} of the river.', q) : q.m ? LG.say('{n, plural, one {# Wikipedia article} other {# Wikipedia articles}} within about {distance} of the river, and {m} of our stories.', q) : LG.say('{n, plural, one {# Wikipedia article} other {# Wikipedia articles}} within about {distance} of the river.', q),
     borders:q => !q.n && !q.m ? LG.say('English Wikipedia pins nothing inside its borders.', q) : q.m ? LG.say('{n, plural, one {# Wikipedia article} other {# Wikipedia articles}} inside its borders, and {m} of our stories.', q) : LG.say('{n, plural, one {# Wikipedia article} other {# Wikipedia articles}} inside its borders.', q),
@@ -1604,15 +1689,17 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   }
   function herePage(mine){
     const prev = trailBack[trailBack.length - 1], from = atlas && at >= 0 ? EV[atlas.stops[at]] : null, bar2 = mk('div', 'wk-top'), back = ourWords(btn('riff-back'), b => { b.title = b.textContent = BEHIND() + (prev ? nameOf(prev) : from ? from.title : atlas ? atlas.title : LG.say('Map')); }); back.dataset.hover = 'float'; back.addEventListener('click', goBack); bar2.append(back);
-    const [k, nm] = mine.t.slice(1).split('|'), head = mk('header', 'riff-atlas-head'), wait = mkSay('p', 'wk-wait', () => LG.say('Finding what happened here\u2026')), sub = mk('p', 'riff-atlas-sub'); wait.setAttribute('role', 'status'); head.append(mkSay('p', 'riff-atlas-kick', () => LG.sayOf(PLACEKIND[k] || 'Place')), mkSay('h2', 'riff-atlas-title', () => nameOf(mine.t)), sub); root.append(bar2, head, wait); scrollToY(0); paintStrip(null); strip.hidden = true; keepAddr();
+    const [k, nm] = mine.t.slice(1).split('|'), head = mk('header', 'riff-atlas-head'), wait = mkSay('p', 'wk-wait', () => LG.say('Finding what happened here\u2026')), sub = mk('p', 'riff-atlas-sub'); wait.setAttribute('role', 'status'); head.append(mkSay('p', 'riff-atlas-kick', () => LG.sayOf(PLACEKIND[k] || 'Place')), mkSay('h2', 'riff-atlas-title', () => nameOf(mine.t)), sub); root.append(bar2, head, wait); scrollToY(0); paintStrip(null); strip.hidden = true; keepAddr(); askNames();
     if (!gotPlace.has(mine.t)) gotPlace.set(mine.t, whatsIn(mine.t)); const turnNo = renderSeq; gotPlace.get(mine.t).then(P => {
       if (art !== mine || turnNo !== renderSeq) return; wait.remove(); const T = Object.keys(P.kinds).filter(k => !PLACES[k]), L = liked(), nT = T.reduce((n, k) => n + P.kinds[k].n, 0); ourWords(sub, e => { const km = P.how === 'river' ? 10 : P.how === 'lake' ? 3 : P.km; e.textContent = HOW[P.how]({n:P.n, m:P.stories.length, distance:km ? LG.far(km, km < 100 ? 1 : 10) : ''}); });
       const title = P.art || ''; if (title){ const acts = mk('div', 'riff-atlas-acts'), b = btnSay('riff-atlas-key', () => LG.say('Read the full article')); b.dataset.hover = 'float'; b.addEventListener('click', () => read(title)); acts.append(b); root.append(acts); } else root.append(elsewhere(mine, spaced(nm)));
       const shownKinds = new Set(T), dots = () => { window.__hereDots = {groups:[...shownKinds].map(k => ({k, p:P.kinds[k].list}))}; dispatchEvent(new Event('atlobe-here')); };
-      const rowsOf = (list, box) => { for (const a of list){ const b = btn('wk-ev'); b.dataset.hover = 'tone'; b.append(mkSay('span', 'yr', () => a.yr ? sayYr(a.yr) : ''), mk('span', 'nm', a.t)); b.addEventListener('click', () => read(a.t)); b.addEventListener('pointerenter', () => window.__dots && window.__dots.light(a.t)); b.addEventListener('pointerleave', () => window.__dots && window.__dots.light(null)); box.append(b); } }, byYear = l => l.slice().sort((a, b) => (a.yr ? 0 : 1) - (b.yr ? 0 : 1) || a.yr - b.yr || b.n - a.n);
+      const rowOf = new Map(), rowsOf = (list, box) => { box.classList.toggle('wk-bare', !list.some(a => a.yr)); let next = box.querySelector('.wk-ev'); for (const a of list){ if (next && rowOf.get(a) === next){ next = next.nextElementSibling; continue; } const b = btn('wk-ev'); rowOf.set(a, b); b.dataset.hover = 'tone'; b.append(mkSay('span', 'yr', () => a.yr ? sayYr(a.yr) : ''), mk('span', 'nm', a.t)); b.addEventListener('click', () => read(a.t)); b.addEventListener('pointerenter', () => window.__dots && window.__dots.light(a.t)); b.addEventListener('pointerleave', () => window.__dots && window.__dots.light(null)); box.insertBefore(b, next); } }, byYear = l => l.slice().sort((a, b) => (a.yr ? 0 : 1) - (b.yr ? 0 : 1) || a.yr - b.yr || b.n - a.n);
       if (P.stories.length){ const box = mk('section', 'wk-sec'), st = P.stories.slice().sort((a, b) => (EV[a].years || [0])[0] - (EV[b].years || [0])[0]); box.append(mkSay('h3', 'wk-sec-h', () => LG.say('Our stories'))); const add = l => { for (const id of l){ const b = btn('wk-ev story'); b.dataset.hover = 'tone'; b.style.setProperty('--hue', hueOf(id)); b.append(mk('i'), mk('span', 'nm', EV[id].title), mk('span', 'wh', EV[id].when)); b.addEventListener('click', () => openEvent(id)); const lit = v => { const m = ghosts.find(m => m.id0 === id); if (m){ m.el.classList.toggle('lit', v); tagsDue = true; } }; b.addEventListener('pointerenter', () => lit(true)); b.addEventListener('pointerleave', () => lit(false)); b.addEventListener('focus', () => lit(true)); b.addEventListener('blur', () => lit(false)); box.append(b); } }; add(st.slice(0, 4)); if (st.length > 4){ const m = btnSay('riff-atlas-step wk-more', () => LG.say('Show {n} more', {n:st.length - 4})); m.dataset.hover = 'float'; m.addEventListener('click', () => { m.remove(); add(st.slice(4)); }); box.append(m); } root.append(box); }
       const dated = k => P.kinds[k].list.reduce((n, a) => n + (a.yr ? 1 : 0), 0), order = T.sort((a, b) => (L[b] || 0) - (L[a] || 0) || dated(b) - dated(a) || P.kinds[b].n - P.kinds[a].n), first = order.filter(k => L[k]); if (first.length && order.length > 1) root.append(mkSay('p', 'wk-first', () => LG.say('Your topics come first: {topics}.', {topics:new Intl.ListFormat([LG.get(), 'en'], {type:'unit', style:'short'}).format(first.slice(0, 3).map(k => LG.sayOf(KINDS[k].label)))})));
-      for (const k of order){ const q = P.kinds[k], box = mk('section', 'wk-sec'), h = mk('h3', 'wk-sec-h'), i = mk('i'); i.style.background = HUE[k]; h.append(i, mkSay('span', null, () => LG.sayOf(KINDS[k].label)), mkSay('span', 'ct', () => num(q.n))); box.append(h); rowsOf(byYear(q.list.slice(0, 5)), box); if (q.list.length > 5){ const m = btnSay('riff-atlas-step wk-more', () => q.n > q.list.length ? LG.say('Show the {n} longest', {n:q.list.length}) : LG.say('Show all {n}', {n:q.n})); m.dataset.hover = 'float'; m.addEventListener('click', () => { for (const x of [...box.querySelectorAll('.wk-ev')]) x.remove(); m.remove(); rowsOf(byYear(q.list), box); }); box.append(m); } root.append(box); }
+      for (const k of order){ const q = P.kinds[k], box = mk('section', 'wk-sec'), h = mk('h3', 'wk-sec-h'), i = mk('i'); i.style.background = HUE[k]; h.append(i, mkSay('span', null, () => LG.sayOf(KINDS[k].label)), mkSay('span', 'ct', () => num(q.n))); box.append(h); rowsOf(byYear(q.list.slice(0, 5)), box); if (q.list.length > 5){ const m = btnSay('riff-atlas-step wk-more', () => q.n > q.list.length ? LG.say('Show the {n} longest', {n:q.list.length}) : LG.say('Show all {n}', {n:q.n})); m.dataset.hover = 'float'; m.addEventListener('click', () => {
+        const a = box.querySelector('.wk-ev'), y0 = a.getBoundingClientRect().top, h0 = h.getBoundingClientRect().top, eye = eyeAt() + 8; m.remove(); rowsOf(byYear(q.list), box);
+        const h1 = h.getBoundingClientRect().top, put = h0 - (a.getBoundingClientRect().top - h1 - (y0 - h0)), d = h1 - (h0 >= eye ? Math.max(eye, put) : put); if (Math.abs(d) >= .5) scrollToY(top() + d); }); box.append(m); } root.append(box); }
       if (!nT && !P.stories.length && P.n) root.append(mkSay('p', 'wk-first', () => LG.say('Wikipedia has no event articles pinned here. These are the places.')));
       const pl = Object.keys(PLACES).filter(k => P.kinds[k]); if (pl.length){ const box = mk('section', 'wk-sec'); box.append(mkSay('h3', 'wk-sec-h', () => LG.say('Places here'))); for (const k of pl){ const q = P.kinds[k], d = mk('details', 'wk-pl'), s = mk('summary'), i = mk('i'); i.style.background = HUE[k]; s.append(i, mkSay('span', 'nm', () => LG.sayOf(PLACES[k][0])), mkSay('span', 'ct', () => num(q.n))); s.dataset.hover = 'tone'; d.append(s); d.addEventListener('toggle', () => { if (d.open){ shownKinds.add(k); if (d.children.length === 1){ rowsOf(q.list.slice(0, 30), d); if (q.n > 30) d.append(mkSay('p', 'wk-first', () => LG.say('The {n} longest articles.', {n:30}))); } } else shownKinds.delete(k); dots(); }); box.append(d); } root.append(box); }
       if (WET.test(k)){ const spot = mk('div'); (root.querySelector('.wk-sec') || root.lastChild).before(spot); unpinned(spaced(nm)).then(l => { if (art !== mine || !l.length) return; const box = mk('section', 'wk-sec wk-nopin'); box.append(mkSay('h3', 'wk-sec-h', () => LG.say('Named for it, not pinned on Wikipedia'))); for (const a of l){ const b = btn('wk-ev'), m = mk('span', 'nm', a.t); b.dataset.hover = 'tone'; m.append(mk('span', 'wh', a.d)); b.append(m); b.addEventListener('click', () => read(a.t)); box.append(b); } spot.replaceWith(box); }); }
@@ -1631,7 +1718,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     let v = await inMine(t), D, key = null; try { D = await load(v.t); } catch (e){ if (v.t === t || e.status !== 404) throw Object.assign(e, {on:v.t}); D = await load(t); v = {...v, t, has:false, only:false}; }
     if (v.t === t) key = D.t; if (key && key !== t && v.want && !v.has && !v.lost){ v = await inMine(key); if (v.t !== key) D = await load(v.t); } return {D, v, key};
   }
-  const theirs = () => LG.get() !== 'en' && LG.say('Only in {language}', {language:'~'}) !== 'Only in ~';
+  const theirs = () => LG.get() !== 'en' && LG.say('Only in {language}', {language:'~'}).replace(/[\u2068\u2069]/g, '') !== 'Only in ~';
   const langName = c => { if (!theirs()) return tongueOf(c); try { return new Intl.DisplayNames([LG.get()], {type:'language'}).of(/^zh/.test(c) ? 'zh' : c); } catch (e){ return tongueOf(c); } };
   const onlyIn = (own, v) => v.only ? LG.say('Only in {language}', {language:langName(own)}) : LG.say('Not in {language}. This is the {original} article.', {language:langName(v.want), original:langName(own)});
   function tongueLine(mine, D, v){
@@ -1647,12 +1734,12 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
   }
   function piecesOf(el, D){
     const out = []; (function walk(n){
-      if (n.matches(HUSH)) return; if (n.matches('.wk-back')){ const q = n.querySelector(':scope > summary'); if (q && worthIt(q, q.textContent.trim(), D)) out.push({el:q}); return; }
+      if (n.matches(HUSH)) return; if (n.matches('.wk-back:not(.wk-fold)')){ const q = n.querySelector(':scope > summary'); if (q && worthIt(q, q.textContent.trim(), D)) out.push({el:q}); return; }
       const deep = []; let own = ''; (function go(k){ for (const c of k.childNodes){ if (c.nodeType === 3) own += c.data; else if (c.nodeType === 1 && !c.matches(HUSH)){ if (BLOCKY.test(c.nodeName)){ deep.push(c); own += ' '; } else go(c); } } })(n);
       if (worthIt(n, own.trim(), D) && deep.every(d => APART.test(d.nodeName))) out.push({el:n}); for (const d of deep) walk(d);
     })(el); return out;
   }
-  function tongueRun(mine, D, v, parts){ const t = {mine, D, v, ...parts, from:D.lang, to:v.want, state:'', n:0, ctl:new AbortController(), units:piecesOf(parts.el, D)}; for (const p of t.units){ const i = parts.heads.indexOf(p.el); if (i >= 0 || p.el.nodeName === 'SUMMARY') p.head = i; } turning = t; paintTongue(t); weigh(t); return t; }
+  function tongueRun(mine, D, v, parts){ const t = {mine, D, v, ...parts, from:D.lang, to:v.want, state:'', n:0, ctl:new AbortController(), units:piecesOf(parts.el, D)}; for (const p of t.units){ const i = parts.heads.indexOf(p.el); if (i >= 0 || p.el.nodeName === 'SUMMARY') p.head = i; else p.fold = p.el.closest('.wk-fold'); } turning = t; paintTongue(t); weigh(t); return t; }
   const haltTongue = forget => { if (!turning) return; turning.ctl.abort(); clearTimeout(turning.late); if (forget) turning = null; };
   async function weigh(t){ const c = t.ctl, a = await LG.can(t.from, t.to); if (c.signal.aborted || turning !== t) return; t.state = a === 'none' ? 'none' : asOriginal.has(t.mine.t) ? 'off' : a === 'ready' ? 'on' : 'offer'; paintTongue(t); if (t.state === 'on') setOut(t); }
   function paintTongue(t){
@@ -1684,13 +1771,13 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     } catch (e){} finally { t.asking = false; if (c.signal.aborted && !all.has(t.to)) t.titles = null; }
   }
   function standIn(p){ const x = p.stand = p.el.cloneNode(true); x.removeAttribute('id'); for (const y of x.querySelectorAll('[id]')) y.removeAttribute('id'); const shown = p.el.style.display; p.el.before(x); p.el.style.display = 'none'; return () => { x.remove(); p.stand = null; p.el.style.display = shown; if (!p.el.getAttribute('style')) p.el.removeAttribute('style'); }; }
-  const seenOf = p => p.stand || p.el;
+  const foldedIn = p => p.fold && !p.fold.open, seenOf = p => foldedIn(p) ? p.fold.firstChild : p.stand || p.el;
   function atEye(t){ const U = t.units, eye = eyeAt(); let a = 0, b = U.length; while (a < b){ const m = a + b >> 1; if (seenOf(U[m]).getBoundingClientRect().bottom > eye) b = m; else a = m + 1; } return Math.min(a, U.length - 1); }
-  function sightLine(t){ const i = atEye(t); if (i < 0) return null; const q = seenOf(t.units[i]).getBoundingClientRect(); return {i, el:t.units[i].el, eye:eyeAt(), top:q.top, h:q.height, hop:hops, w:innerWidth}; }
+  function sightLine(t){ const i = atEye(t); if (i < 0) return null; const q = seenOf(t.units[i]).getBoundingClientRect(); return {i, el:foldedIn(t.units[i]) ? seenOf(t.units[i]) : t.units[i].el, eye:eyeAt(), top:q.top, h:q.height, hop:hops, w:innerWidth}; }
   function holdEye(a){ if (!a || !a.el.isConnected || a.w !== innerWidth || a.hop !== hops || top() < 1 || performance.now() < glideTo) return; const q = a.el.getBoundingClientRect(), was = a.top, want = was < a.eye ? a.eye - (a.eye - was)*(q.height/(a.h || 1)) : was, d = q.top - want; if (Math.abs(d) >= .5) scrollToY(top() + d); }
   function nextPiece(t){
     const U = t.units, i = atEye(t), lo = innerHeight*2.5, hi = eyeAt() - innerHeight, heads = () => U.find(p => p.head !== undefined && !p.tried); if (i < 0) return null; if (t.list && t.list.open){ const h = heads(); if (h) return h; }
-    for (let k = i; k < U.length; k++) if (!U[k].tried){ if (U[k].el.getBoundingClientRect().top < lo) return U[k]; break; } for (let k = i - 1; k >= 0; k--) if (!U[k].tried){ if (U[k].el.getBoundingClientRect().bottom > hi) return U[k]; break; } return heads() || null;
+    for (let k = i; k < U.length; k++) if (!U[k].tried && !foldedIn(U[k])){ if (U[k].el.getBoundingClientRect().top < lo) return U[k]; break; } for (let k = i - 1; k >= 0; k--) if (!U[k].tried && !foldedIn(U[k])){ if (U[k].el.getBoundingClientRect().bottom > hi) return U[k]; break; } return heads() || null;
   }
   async function carryOn(t){
     const c = t.ctl; if (t.busy === c || t.state !== 'on' || c.signal.aborted || turning !== t) return; t.busy = c; const n0 = t.n, over = () => c.signal.aborted || turning !== t; let bad = 0;
@@ -1729,7 +1816,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     }).catch(e => { if (!still()) return; const b = root.querySelector('.wk-switch'), line = root.querySelector('.wk-tongue') || root.querySelector('.riff-atlas-head').appendChild(mk('p', 'wk-tongue')), again = btnSay('wk-switch', () => LG.say('Try again')); if (b) b.remove(); again.dataset.hover = 'tone'; again.addEventListener('click', () => { again.disabled = true; swapTongue(true); }); line.textContent = ''; line.append(mkSay('span', null, () => LG.say('{wikipedia} did not answer just now.', {wikipedia:wpName(e.on || mine.t)}) + ' '), again); if (!e.status && !(e instanceof TypeError)) console.error(e); });
   }
   function sayAgain(){
-    if (!art) { forgetGone(); return; } const eye = eyeAt(), a = top() < 1 ? null : [...root.querySelectorAll('p,li,h2,h3,h4,td,th,figure,button,summary')].find(x => { const q = x.getBoundingClientRect(); return q.height && q.bottom > eye + 1 && !x.closest('.wk-top'); }), y = a && a.getBoundingClientRect().top;
+    if (!art) { forgetGone(); return; } const eye = eyeAt(), a = top() < 1 ? null : [...root.querySelectorAll('p,li,h2,h3,h4,td,th,figure,button,summary')].find(x => { const q = x.getBoundingClientRect(); return q.height && q.bottom > eye + 1 && !x.closest('.wk-top') && !inFold(x); }), y = a && a.getBoundingClientRect().top;
     forgetGone(); for (const [el, f] of [...spoken]) f(el); if (turning) paintTongue(turning); if (a && a.isConnected){ const d = a.getBoundingClientRect().top - y; if (Math.abs(d) >= .5) scrollToY(top() + d); }
   }
   window.addEventListener('atlobe:lang', e => { if (e.detail.code === e.detail.was){ sayAgain(); return; } haltTongue(); asWritten.clear(); asOriginal.clear(); called.clear(); sayAgain(); if (!on || !art || isPlace(art.t)) return; if (root.querySelector('.wk')) swapTongue(); else page(); });
@@ -1745,7 +1832,7 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const ti = D.src.querySelector('head > title'), {el, heads} = build(D); if (ti && ti.textContent.trim()) h.textContent = ti.textContent.trim(); if (mine.shown !== mine.t) called.set(mine.t, h.textContent); else called.delete(mine.t); const line = tongueLine(mine, D, v); if (line) head.append(line);
     for (const id of oursOf(mine.t)) if (!here || id !== here.id){ const e = EV[id], b = btn('riff-atlas-thread'); b.dataset.hover = 'float'; b.style.setProperty('--other', hueOf(id)); const m = mk('span', 'main'); m.append(mk('span', 'nm', e.title), mkSay('span', 'wh', () => LG.say('On the globe \u00b7 {when}', {when:e.when}))); b.append(mk('span', 'dot'), m, mk('span', 'go', '\u2192')); b.addEventListener('click', () => openEvent(id)); root.appendChild(b); }
     const Q = D.en ? quotesFor(D.t) : null, hits = Q ? mark(el, Q.q) : [], acts = mk('div', 'riff-atlas-acts'); let k = -1, list = null;
-    if (hits.length){ const n = hits.length, j = btnSay('riff-atlas-step', () => k >= 0 && n > 1 ? LG.say('Line {i} of {n}. Next', {i:k + 1, n}) : LG.say('{n, plural, one {Show the line our card came from} other {Show the # lines our card came from}}', {n})); j.dataset.hover = 'float'; j.addEventListener('click', () => { k = (k + 1)%hits.length; for (const m of root.querySelectorAll('.wk-ours.at')) m.classList.remove('at'); for (const m of hits[k]) m.classList.add('at'); scrollToY(top() + hits[k][0].getBoundingClientRect().top - (small() ? stage.getBoundingClientRect().bottom + 90 : ceiling() + 90), true); if (n > 1) j.textContent = LG.say('Line {i} of {n}. Next', {i:k + 1, n}); }); acts.appendChild(j); }
+    if (hits.length){ const n = hits.length, j = btnSay('riff-atlas-step', () => k >= 0 && n > 1 ? LG.say('Line {i} of {n}. Next', {i:k + 1, n}) : LG.say('{n, plural, one {Show the line our card came from} other {Show the # lines our card came from}}', {n})); j.dataset.hover = 'float'; j.addEventListener('click', () => { k = (k + 1)%hits.length; for (const m of root.querySelectorAll('.wk-ours.at')) m.classList.remove('at'); for (const m of hits[k]) m.classList.add('at'); openFold(hits[k][0]); scrollToY(top() + hits[k][0].getBoundingClientRect().top - (small() ? stage.getBoundingClientRect().bottom + 90 : ceiling() + 90), true); if (n > 1) j.textContent = LG.say('Line {i} of {n}. Next', {i:k + 1, n}); }); acts.appendChild(j); }
     if (heads.length > 2){ const c = list = mk('details', 'wk-contents'), ol = speak(mk('ol'), D); c.appendChild(mkSay('summary', null, () => LG.say('Contents'))); for (const x of heads){ const li = mk('li'), b = btn(null, x.textContent.trim()); b.dataset.hover = 'tone'; b.addEventListener('click', () => { c.open = false; requestAnimationFrame(() => scrollToY(top() + x.getBoundingClientRect().top - (small() ? stage.getBoundingClientRect().bottom + 60 : ceiling()) - 14, true)); }); li.appendChild(b); ol.appendChild(li); } c.appendChild(ol); c.addEventListener('toggle', () => { if (c.open && turning) carryOn(turning); }); if (acts.childNodes.length) root.appendChild(acts); root.appendChild(c); } else if (acts.childNodes.length) root.appendChild(acts);
     const foot = mk('p', 'wk-foot'); for (const f of [
       e => rich(e, LG.say('This is <a>{wikipedia}</a>\u2019s article as it stands today, laid out for Atlobe without its menus.', {wikipedia:wpName(D.t)}), D.en ? null : pageAt(D.t)),
@@ -1759,7 +1846,8 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const turnNo = ++renderSeq, mine = art; root.textContent = ''; root.style.setProperty('--atlas', atlas ? atlas.color : 'var(--fg)'); const F = articleTop(mine), wait = mkSay('p', 'wk-wait', () => LG.say('Getting the article from {wikipedia}\u2026', {wikipedia:wpName(mine.t)})); wait.setAttribute('role', 'status'); root.append(wait); scrollToY(0);
     open2(mine.t).then(({D, v, key}) => {
       if (art !== mine || turnNo !== renderSeq) return; wait.remove(); const was = art.y && partAt.get(spotKey()), el = fill(mine, F, D, v, key);
-      if (was && was.at0 && was.v === mine.shown){ const at0 = {...was.at0, eye:eyeAt()}, p = was.u && turning && turning.units[was.u.i]; settle(el, () => { if (!p) return scrollToY(seat(el, at0, at0)); const q = p.el.getBoundingClientRect(); scrollToY(top() + q.top - eyeAt() + (was.u.gap > 0 ? -was.u.gap : was.u.part*q.height)); }); } else if (art.y){ const y = art.y; scrollToY(y); requestAnimationFrame(() => { if (art === mine) scrollToY(y); }); } else if (art.frag){ const to = root.querySelector('#' + CSS.escape('wk-' + art.frag)); if (to) scrollToY(top() + to.getBoundingClientRect().top - ceiling() - 60); } places();
+      if (was && was.v === mine.shown) el.querySelectorAll('.wk-fold').forEach((f, i) => { f.open = !!was.folds[i]; });
+      if (was && was.at0 && was.v === mine.shown){ const at0 = {...was.at0, eye:eyeAt()}, p = was.u && turning && turning.units[was.u.i]; settle(el, () => { if (!p) return scrollToY(seat(el, at0, at0)); const q = p.el.getBoundingClientRect(); scrollToY(top() + q.top - eyeAt() + (was.u.gap > 0 ? -was.u.gap : was.u.part*q.height)); }); } else if (art.y){ const y = art.y; scrollToY(y); requestAnimationFrame(() => { if (art === mine) scrollToY(y); }); } else if (art.frag){ const to = root.querySelector('#' + CSS.escape('wk-' + art.frag)); if (to){ openFold(to); scrollToY(top() + to.getBoundingClientRect().top - ceiling() - 60); } } places();
     }).catch(e => {
       if (art !== mine || turnNo !== renderSeq) return; ourWords(wait, x => { const v = {wikipedia:wpName(e.on || mine.t)}; x.textContent = e.status === 404 ? LG.say('{wikipedia} has no article under this name.', v) : LG.say('{wikipedia} did not answer just now.', v); }); if (e.status !== 404){ const a = btnSay('riff-atlas-step', () => LG.say('Try again')); a.dataset.hover = 'float'; a.addEventListener('click', () => { keepArt = true; sync(); }); wait.after(a); } if (!e.status && !(e instanceof TypeError)) console.error(e);
     });
@@ -1803,6 +1891,80 @@ window.STORY_MAPS = {"long-march-begins-1934": {"shape": "route", "src": "Long_M
     const top = panel.scrollTop, page = scrollY, MORE = '.wk-more, [data-does="more"]', folded = root.querySelector(MORE), back = () => { panel.scrollTop = top; if (scrollY !== page) scrollTo(0, page); };
     scrollKeep = true; render(); if (!folded) for (const b of root.querySelectorAll(MORE)) b.click(); typing(); back(); requestAnimationFrame(back);
   });
+
+  const RAW = 'gce-stories-original'; let raw = false, tries = null, piece = null, atWork = false, badRun = 0, tried = new Set();
+  try { raw = localStorage.getItem(RAW) === '1'; } catch (e){} const setRaw = v => { raw = v; try { if (v) localStorage.setItem(RAW, '1'); else localStorage.removeItem(RAW); } catch (e){} };
+  const pile2 = stage.querySelector('.riff-rd-pile'), line2 = mk('p', 'wk-tongue riff-tale'), TITLES = new Set([...EVENTS.map(id => EV[id].title), ...D.atlases.map(a => a.title)]), reading = () => stage.classList.contains('riff-wk-on');
+  const small = () => matchMedia('(max-width:860px)').matches, downBy = () => small() ? scrollY : panel.scrollTop;
+  function keepEye(fn){
+    const eye = small() ? stage.getBoundingClientRect().bottom : panel.getBoundingClientRect().top, el = downBy() < 1 || reading() ? null : [...root.querySelectorAll('p,li,h2,h3,.nm,.wh')].find(x => { const q = x.getBoundingClientRect(); return q.height && q.bottom > eye + 1; }), a = el && el.getBoundingClientRect(); fn(); if (!a || !el.isConnected) return;
+    const q = el.getBoundingClientRect(), d = q.top - (a.top < eye ? eye - (eye - a.top)*(q.height/(a.height || 1)) : a.top); if (Math.abs(d) >= .5) (small() ? window : panel).scrollBy({top:d, behavior:'instant'});
+  }
+  const langName = c => { const own = TL.get() !== 'en' && TL.say('Only in {language}', {language:'~'}).replace(/[\u2068\u2069]/g, '') !== 'Only in ~'; try { return new Intl.DisplayNames([own ? TL.get() : 'en'], {type:'language'}).of(/^zh/.test(c) ? 'zh' : c); } catch (e){ return c === 'en' ? 'English' : c; } };
+  function writeAgain(only){
+    for (const o of OUR) if (!o.el.isConnected) OUR.delete(o); else if (!only || o.wants.some(w => w.t === only.t && w.name === only.name)) o.paint();
+    for (const m of marks.concat(ghosts)) if (m.words) m.words(); if (yearEl.textContent && yearEl.textContent === yearSaid) yearBox(); if (isHome() && (!only || marks.some(m => m.id && EV[m.id].title === only.t))) pick(); tagsDue = true;
+  }
+  const ROUTE = new Map(), ROUTED = new WeakMap(), BY_TITLE = new Map(EVENTS.map(id => [EV[id].title, id])); for (const p of Object.values(window.STORY_MAPS || {})) for (const s of p.steps) if (s.when) for (const w of [s.when, s.when.replace(/^.*?(\d{4})$/, '$1')]) ROUTE.set(`${s.name}, ${w}`, [s.name, w]);
+  function routeTag(e){
+    const t = e.textContent, was = ROUTED.get(e); if (was && t === was.out) return; const at = ROUTE.get(t); if (!at){ if (was) was.at = null; return; } if (was){ was.at = at; was.raw = t; was.paint(); return; }
+    const me = {at, raw:t, out:t}; ROUTED.set(e, me); me.paint = () => { if (!me.at || ![me.out, me.raw].includes(e.textContent)) return; const [name, w] = me.at, n = T(name), d = dayText(w), x = n === name && d === w ? me.raw : commas([n, d]), b = e.parentNode; if (b && [me.out, me.raw].includes(b.getAttribute('aria-label'))) b.setAttribute('aria-label', x); me.out = x; if (e.textContent !== x){ e.textContent = x; const m = marks.concat(ghosts).find(m => m.el === b); if (m) m.tw = 0; tagsDue = true; } speaks(e, x === me.raw ? 'en' : TL.get()); };
+    told(e, [at[0]], me.paint);
+  }
+  function takeIn(){
+    for (const e of layer.querySelectorAll('.riff-atlas-tag')) routeTag(e);
+    for (const e of root.querySelectorAll('.riff-atlas-thread .wh')) if (!HELD.has(e)){ const id = BY_TITLE.get((e.previousElementSibling || {}).textContent), w = id && EV[id].when; if (w && e.textContent === TL.say('On the globe \u00b7 {when}', {when:w})) told(e, [toSay(w)], () => { const x = TL.say('On the globe \u00b7 {when}', {when:dayText(w)}); if (e.textContent !== x) e.textContent = x; }); }
+    const each = (box, sel, f) => { for (const e of box.querySelectorAll(sel)) if (!HELD.has(e)) f(e, e.textContent); };
+    each(root, '.riff-st-step > b, .riff-st-way .riff-door-q', (e, t) => ours(e, t)); each(root, '.riff-st-step > span, .wk-ev.story > .wh', (e, t) => told(e, [toSay(t)], () => { const d = dayText(t); e.textContent = d; speaks(e, d === t ? 'en' : TL.get()); }));
+    each(root, '.riff-atlas-thread .nm, .wk-ev.story > .nm', (e, t) => { if (TITLES.has(t)) ours(e, t, true); }); each(layer, '.riff-atlas-tag', (e, t) => { if (TITLES.has(t)) ours(e, t, true); });
+  }
+  const has = w => MEM.has(tale.code) && MEM.get(tale.code).has(wordsOf(w.t, w.name)), scopes = () => [reading() ? null : root, reading() ? null : layer, pile2.hidden ? null : pile2, whyCard, legendEl].filter(Boolean);
+  function waiting(){
+    const S = scopes(), H = innerHeight, out = new Map();
+    for (const o of OUR){ if (o.quiet || !o.wants.length || !o.el.isConnected || o.el.closest('.riff-chain-field') || !S.some(s => s.contains(o.el))) continue; const w = o.wants.filter(w => /\p{L}/u.test(w.t) && !has(w)); if (!w.length) continue;
+      const q = o.el.getBoundingClientRect(); if (!q.height || q.bottom < -H*.25 || q.top > H*1.5) continue; const rank = o.el.matches('.riff-atlas-head .riff-atlas-title') ? 0 : o.el.closest('.riff-atlas-head') || o.el.matches('.riff-atlas-lead') ? 1 : q.top < H && q.bottom > 0 ? 2 : 3;
+      for (const x of w){ const k = wordsOf(x.t, x.name), was = out.get(k); if (!was || was.rank > rank) out.set(k, {...x, k, rank, y:q.top}); } }
+    return [...out.values()].sort((a, b) => a.rank - b.rank || a.y - b.y);
+  }
+  const paper = document.body.appendChild(mk('div')); paper.hidden = true;
+  async function sayOne(w, code, signal){
+    const p = mk('p'), i = w.name ? w.t.indexOf(w.name) : -1; paper.replaceChildren(p); if (i < 0) p.textContent = w.t; else p.append(w.t.slice(0, i), mk('a', null, w.name), w.t.slice(i + w.name.length)); const r = await TL.block(p, 'en', code, {signal}); if (!r.ok) return r;
+    let s = '', at = null; for (const n of p.childNodes){ if (n.nodeType === 1 && n.className === 'wk-unplaced') continue; if (n.nodeName === 'A') at = [s.length, s.length + n.textContent.length]; s += n.textContent; } return {ok:true, s:s.trimEnd(), at};
+  }
+  async function work(){
+    if (atWork || tale.state !== 'on') return; atWork = true; const code = tale.code, live = () => tale.state === 'on' && tale.code === code;
+    try { while (live() && badRun < 4){
+      const w = waiting().find(w => !tried.has(w.k)); if (!w) break; const c = new AbortController(); piece = {k:w.k, c}; const r = await sayOne(w, code, c.signal); piece = null; if (!live()) break; if (c.signal.aborted) continue;
+      if (r.why === 'none' || r.why === 'download'){ tale.state = r.why === 'none' ? 'none' : 'offer'; writeAgain(); lineUp(); break; } if (/^(slow|failed|stopped)$/.test(r.why)){ badRun++; tried.add(w.k); continue; }
+      if (!MEM.has(code)) MEM.set(code, new Map()); MEM.get(code).set(w.k, r.ok ? {s:r.s, at:r.at} : null); if (r.ok){ badRun = 0; keepEye(() => { writeAgain(w); lineUp(); }); }
+    } } finally { piece = null; atWork = false; }
+    if (live() && badRun > 3 && !said()){ tale.state = 'retry'; lineUp(); } else if (tale.state === 'on' && tale.code !== code) work();
+  }
+  const said = () => [...OUR].some(o => o.el.isConnected && root.contains(o.el) && o.wants.some(w => known(w.t, w.name)));
+  function lineUp(){
+    const s = tale.state, home = !on || reading() || s === 'asking' || (s === 'none' && tale.code === 'en') ? null : root.querySelector('.riff-rd-next-box .riff-atlas-sub') || root.querySelector('.riff-atlas-head'); if (!home){ line2.remove(); return; }
+    const had = line2.contains(document.activeElement), language = langName(tale.code), act = (label, go) => { const b = btn('wk-switch', label); b.dataset.hover = 'tone'; b.addEventListener('click', go); return b; }; line2.textContent = ''; line2.dir = 'auto'; tale.bar = null;
+    if (s === 'none') line2.append(TL.say('Only in {language}', {language:langName('en')}));
+    else if (s === 'on'){ const x = mk('span', said() ? '' : 'wait'); x.append(TL.say('Translated from {language} by your browser', {language:langName('en')}), ' ', act(TL.say('Show original'), () => { setRaw(true); halt(); tale.state = 'off'; keepEye(() => { writeAgain(); lineUp(); }); })); line2.append(x); }
+    else if (s === 'getting'){ const row = mk('span', 'wk-getting'); row.append(mk('i'), tale.bar = mk('span', null, waitText()), act(TL.say('Stop'), () => { halt(); tale.state = 'offer'; lineUp(); })); line2.append(row); }
+    else if (s === 'retry') line2.append(TL.say('The translator did not arrive.'), ' ', act(TL.say('Try again'), fetchIt)); else line2.append(act(TL.say('Translate to {language}', {language}), fetchIt));
+    if (home.matches('header')){ if (line2.parentNode !== home || home.lastChild !== line2) home.append(line2); } else if (home.nextSibling !== line2) home.after(line2); if (had){ const b = line2.querySelector('button'); if (b) b.focus({preventScroll:true}); }
+  }
+  const waitText = () => tale.long ? TL.say('Still getting the translator\u2026') : TL.say('Getting the translator\u2026');
+  function halt(){ if (tries) tries.abort(); tries = null; clearTimeout(tale.late); if (piece) piece.c.abort(); badRun = 0; tried = new Set(); }
+  function fetchIt(){
+    halt(); const c = tries = new AbortController(), code = tale.code, q = TL.prepare('en', code, {signal:c.signal}); setRaw(false); tale.long = false; tale.late = setTimeout(() => { tale.long = true; if (tale.bar && !c.signal.aborted) tale.bar.textContent = waitText(); }, 12000); tale.state = 'getting'; lineUp();
+    q.then(a => { if (c.signal.aborted || tale.code !== code) return; clearTimeout(tale.late); tale.state = a.ok ? 'on' : a.why === 'none' ? 'none' : a.why === 'click' ? 'offer' : 'retry'; keepEye(() => { writeAgain(); lineUp(); }); work(); });
+  }
+  let asks = 0; async function askTale(){
+    const my = ++asks, code = TL.get(); halt(); tale.code = code; tale.state = code === 'en' ? 'none' : 'asking'; writeAgain(); lineUp(); if (code === 'en') return; const a = await TL.can('en', code); if (my !== asks) return;
+    tale.state = a === 'none' ? 'none' : a === 'download' ? 'offer' : raw ? 'off' : 'on'; keepEye(() => { writeAgain(); lineUp(); }); work();
+  }
+  const look = () => { takeIn(); lineUp(); if (piece && !waiting().some(w => w.k === piece.k)) piece.c.abort(); work(); }, seer = new MutationObserver(() => { look(); seer.takeRecords(); });
+  for (const e of [root, layer, legendEl, board]) seer.observe(e, {childList:true, subtree:true}); seer.observe(pile2, {childList:true, attributes:true, attributeFilter:['hidden']});
+  let lookDue = 0; for (const x of [panel, window]) x.addEventListener('scroll', () => { if (lookDue || tale.state !== 'on') return; lookDue = requestAnimationFrame(() => { lookDue = 0; work(); }); }, {passive:true});
+  window.addEventListener('atlobe:lang', e => { if (e.detail.code === e.detail.was) lineUp(); else askTale(); }); askTale();
+  window.__tale = {get state(){ return tale.state; }, reads:w => !!reads(w), get busy(){ return atWork; }, get left(){ return waiting().length; }, get kept(){ return MEM.has(tale.code) ? MEM.get(tale.code).size : 0; }, day:dayText, tuck:() => labels.map(a => ({tucked:a.tucked, text:a.w.textContent}))};
   }
   enter();
 })();

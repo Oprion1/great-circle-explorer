@@ -17,6 +17,8 @@
 .riff-ab-src .nm{margin:0;color:var(--fg);font-weight:500}
 .riff-ab-asks{margin:0;padding:0;list-style:none;display:grid;gap:6px;font:400 14px/1.5 var(--font-body)}
 .riff-ab-asks li{display:flex;flex-wrap:wrap;gap:0 10px}.riff-ab-asks b{font-weight:500}.riff-ab-asks span{color:var(--muted)}
+.riff-ab-first{color:var(--fg);font-size:16px}
+.riff-ab-jobs{margin:0;padding:0;list-style:none;display:grid;gap:6px;font:400 14px/1.5 var(--font-body)}
 .riff-about a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);border-radius:3px}
 .riff-about a:hover{color:var(--fg);text-decoration-color:currentColor}
 .riff-about .riff-about-list{font:400 14px/1.4 var(--font-body)}
