@@ -1,0 +1,30 @@
+# Goes to .github/workflows/levels.yml. Started by hand only. Everything it does is in levels-job/run.sh.
+name: Levels
+on:
+  workflow_dispatch:
+    inputs:
+      small:
+        description: Three places only (India, Lagos, the Coral Sea)
+        type: boolean
+        default: true
+      contact:
+        description: A web address Wikimedia can reach us at (sent with every request; may stay empty)
+        type: string
+        default: ""
+permissions:
+  contents: write
+concurrency: levels
+jobs:
+  levels:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: levels-job/run.sh
+        env:
+          SMALL: ${{ inputs.small }}
+          CONTACT: ${{ inputs.contact }}
+          GH_TOKEN: ${{ github.token }}
