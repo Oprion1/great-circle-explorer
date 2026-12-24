@@ -1,0 +1,27 @@
+
+.panel.riff-about-on > .riff-atlas:not(.riff-about){display:none !important}
+.panel.riff-atlas-on.riff-about-on > .riff-about{display:flex !important}
+.riff-about[hidden]{display:none}
+.riff-doors{display:flex;flex-wrap:wrap;gap:4px;padding-top:12px;border-top:1px solid var(--line)}
+.riff-door{min-height:38px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--muted);font:500 14px/1.2 var(--font-body);cursor:pointer;transition:background-color .12s cubic-bezier(.4,0,.2,1),color .12s cubic-bezier(.4,0,.2,1)}
+.riff-door:hover{background:var(--chip);color:var(--fg)}.riff-door:active{background:var(--chip-hover)}
+.riff-atlas > .riff-doors{margin-inline:-12px;padding-inline:0;border:0;padding-top:0}
+.riff-cv-menu > .riff-doors{margin-top:6px;padding-top:6px}
+.riff-cv-menu:has(.riff-cv-find ul:not([hidden])) > .riff-doors{display:none}
+:is(.riff-door,.riff-about button,.riff-about a):focus-visible{outline:2px solid var(--route);outline-offset:2px}
+.riff-ab-part{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.riff-ab-say{margin:0;color:var(--muted);font:400 14px/1.5 var(--font-body);text-wrap:pretty}
+.riff-ab-src{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.riff-ab-src p{margin:2px 0 0;color:var(--muted);font:400 14px/1.5 var(--font-body);text-wrap:pretty}
+.riff-ab-src p:not(.nm) a{white-space:nowrap}
+.riff-ab-src .nm{margin:0;color:var(--fg);font-weight:500}
+.riff-ab-asks{margin:0;padding:0;list-style:none;display:grid;gap:6px;font:400 14px/1.5 var(--font-body)}
+.riff-ab-asks li{display:flex;flex-wrap:wrap;gap:0 10px}.riff-ab-asks b{font-weight:500}.riff-ab-asks span{color:var(--muted)}
+.riff-about a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);border-radius:3px}
+.riff-about a:hover{color:var(--fg);text-decoration-color:currentColor}
+.riff-about .riff-about-list{font:400 14px/1.4 var(--font-body)}
+.riff-about .riff-ab-part > .riff-atlas-step,.riff-ab-row > .riff-atlas-step{align-self:flex-start}
+.riff-ab-row{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+@media (pointer:coarse){.riff-door{min-height:44px}.riff-ab-src{gap:16px}}
+@media (prefers-reduced-motion:reduce){.riff-door{transition:none}}
+.stage.riff-atlas-flowview .riff-layers-btn, .stage.riff-atlas-flowview .riff-layers{display:none}      

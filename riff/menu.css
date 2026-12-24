@@ -1,15 +1,10 @@
-/* Menu round 1: navigation layer (menus, click-ins, settings) over a copy of Great Circle Explorer.
-   Uses the page's own tokens, type scale, radii and shadows. Two new colour tokens, one per beacon kind. */
+
 :root{ --riff-event:#c42d3c; --riff-legend:#13804f; }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){ --riff-event:#e5525d; --riff-legend:#26a56b; }
 }
 :root[data-theme="dark"]{ --riff-event:#e5525d; --riff-legend:#26a56b; }
-
-/* the hint already says what the brand subtitle said */
 .brand p{display:none}
-
-/* ---------- beacons ---------- */
 .riff-beacons{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stage.riff-nocities .clabels{display:none}
 .stage.riff-sat{--city-label:#f6f3ea;--city-halo:rgba(6,12,22,.9)}
@@ -18,24 +13,17 @@
 .riff-shape.event .ring{fill:none;stroke:var(--riff-event);stroke-width:1.2;opacity:.7}
 .riff-shape.legend{fill:var(--riff-legend)}
 .riff-shape.city{fill:var(--city-dot);stroke:var(--city-rim);stroke-width:1.5}
-
-/* ---------- every button floats 1px on hover, on the page's one curve ---------- */
 .riff-ui :is(button,a[href]){transition:transform .12s ease-out,background .12s,color .12s}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   .riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):hover{transform:translateY(-1px)}
 }
-/* rows, switches and menu rows are regions of their list: the tone lands on the first frame, nothing rises */
 .riff-ui :is(button,li,a)[data-hover="tone"]{transition:none}
-/* a rise needs two hit strips: one under the risen button so its bottom pixel cannot flutter, one over it so a press
-   on the risen top pixel still lands. They anchor through a zero-specificity position. */
 .riff-ui :where(button,[role="button"],a[href]){position:relative}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   .riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):hover::after{content:"";position:absolute;inset:100% 0 -2px 0}
   .riff-ui :is(button,a[href]):not([data-hover="tone"]):not(.cite):not(.riff-iconbtn):not(.riff-thumb):active::before{content:"";position:absolute;inset:-2px 0 100% 0}
 }
 .riff-ui :is(button,[role="button"]){user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-
-/* ---------- panel: tabs row with the gear ---------- */
 .tabs.riff-tabs{display:flex;align-items:center;gap:8px}
 .tabs.riff-tabs .seg{flex:1;min-width:0}
 .riff-iconbtn{width:40px;height:40px;flex:none;border-radius:12px;border:0;background:var(--chip);color:var(--muted);cursor:pointer;
@@ -43,8 +31,6 @@
 .riff-iconbtn:hover,.riff-iconbtn[aria-expanded="true"]{background:var(--chip-hover);color:var(--fg)}
 .riff-iconbtn svg,.zoom .riff-layers-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .riff-iconbtn::before{content:"";position:absolute;inset:-2px}
-
-/* ---------- popovers: settings menu, layers, chooser ---------- */
 .riff-pop{position:absolute;z-index:8;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:14px;
   box-shadow:0 10px 30px rgba(0,0,0,.14);padding:14px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .riff-menu{right:var(--pad-r);top:calc(100% + 6px);width:min(320px,calc(100% - var(--pad-l) - var(--pad-r)));max-height:min(560px,calc(100vh - 90px));
@@ -63,8 +49,6 @@
 .riff-seg button:hover{color:var(--fg)}
 .riff-seg button[aria-pressed="true"]{background:var(--panel);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 @media (max-width:560px){ .riff-menu{left:var(--pad-l);right:var(--pad-r);width:auto} }
-
-/* switches */
 .riff-switch{display:flex;align-items:center;gap:10px;min-height:36px;width:100%;padding:0 4px;border:0;background:none;border-radius:8px;cursor:pointer;
   font-size:13px;text-align:left;color:var(--fg)}
 .riff-switch:hover{background:var(--chip)}
@@ -76,8 +60,6 @@
 .riff-switch .nm{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:6px 0;line-height:1.3;text-wrap:pretty}
 .riff-switch .ct{font:500 12px var(--font-mono);color:var(--muted);font-variant-numeric:tabular-nums}
 .riff-switch[aria-checked="false"] .nm,.riff-switch[aria-checked="false"] .ct{color:var(--faint)}
-
-/* ---------- layers popover (anchored to the zoom column) ---------- */
 .zoom .riff-layers-btn{color:var(--fg)}
 .zoom .riff-layers-btn[aria-expanded="true"]{background:var(--chip-hover)}
 .riff-layers{top:18px;right:calc(max(16px,env(safe-area-inset-right,0px)) + 44px);width:272px;max-width:calc(100% - 32px - 44px);padding:10px}
@@ -91,8 +73,6 @@
 .riff-phead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
 .riff-phead .riff-backbtn{font-weight:600}
 .riff-phead .ends{display:flex;gap:12px;padding-right:4px}
-
-/* ---------- time ---------- */
 .riff-time{position:absolute;left:50%;bottom:16px;z-index:4;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;max-width:calc(100% - 32px)}
 .riff-tchip{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--tag-bg);
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer;font-size:12.5px;font-weight:500;color:var(--fg);white-space:nowrap;
@@ -116,8 +96,6 @@
 .riff-thumb:active{cursor:grabbing}
 .riff-range-vals{display:flex;justify-content:space-between;font:500 11.5px var(--font-mono);color:var(--muted);margin-top:-4px;font-variant-numeric:tabular-nums}
 .riff-strip .fine{font-size:12px}
-
-/* ---------- Explore: home, trail, cards ---------- */
 .riff-home{display:flex;flex-direction:column;gap:18px}
 .riff-home .find input{font-size:14px}
 .riff-chipset{display:flex;flex-direction:column;gap:6px}
@@ -141,14 +119,13 @@
 .riff-row{display:flex;align-items:baseline;gap:12px;width:100%;min-height:34px;box-sizing:border-box;padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);
   border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;font-size:13.5px;color:var(--fg)}
 .riff-row:hover{background:var(--chip)}
-#panel .riff-row{contain:inline-size}      /* a long quiet fact (an undated event shows its kind) must never widen the panel */
+#panel .riff-row{contain:inline-size}      
 .riff-row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .riff-row .ft{flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
 .riff-showall{align-self:flex-start;margin-top:4px}
 .riff-empty{padding:16px;border-radius:12px;border:1px dashed var(--line);color:var(--muted);font-size:13.5px;margin:0}
 .riff-receipt{display:flex;align-items:center;gap:12px;font-size:13px;padding:10px 12px;border-radius:12px;background:var(--chip)}
 .riff-receipt .linkbtn{font-size:13px;color:var(--fg)}
-
 .riff-trail{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:-8px;scroll-margin-top:72px}
 .riff-back{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 9px;border-radius:999px;border:1px solid var(--line);background:var(--chip);
   cursor:pointer;font-size:12.5px;font-weight:500;flex:none}
@@ -190,14 +167,10 @@
 .riff-chooser .riff-row .ft{max-width:none}
 .riff-callout .cn{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .riff-callout .cm .linkbtn{font-size:12.5px}
-
-/* touch: rows and switches are 44px targets */
 @media (pointer:coarse){ .riff-row{min-height:44px;align-items:center} .riff-switch{min-height:44px} .riff-chooser .riff-row{min-height:44px} }
-
 @media (prefers-reduced-motion: reduce){
   .riff-ui :is(button,a[href]),.riff-switch .tog,.riff-switch .tog::after{transition:none}
 }
-
 .riff-time{transition:opacity .25s}
 .riff-time.riff-wait{opacity:0;pointer-events:none}
 @media (prefers-reduced-motion: reduce){.riff-time{transition:none}}

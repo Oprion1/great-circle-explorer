@@ -1,4 +1,4 @@
-/* Canvas menu round 1: the controls on the globe, sorted by the question they answer. Every name is riff-cv-*. */
+
 .riff-cv-bar[hidden],.riff-cv-menu[hidden],.riff-cv-when[hidden],.riff-cv-when .all[hidden]{display:none !important}
 .riff-cv-bar{position:absolute;z-index:9;left:10px;top:64px;display:flex;gap:8px;align-items:center}
 .riff-cv-what,.riff-cv-find input{height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:500 14px/1 var(--font-body);box-shadow:0 1px 2px rgba(22,34,47,.06),0 6px 18px rgba(22,34,47,.10)}
@@ -18,7 +18,6 @@
 .riff-cv-menu .row .nm{flex:1}.riff-cv-menu .row .ct{color:var(--muted);font:500 12px/1 var(--font-mono);font-variant-numeric:tabular-nums}
 .riff-cv-menu .dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--hue)}
 .riff-cv-menu .dot.all{background:none;box-shadow:inset 0 0 0 2px var(--muted)}
-
 .riff-cv-when{position:absolute;z-index:8;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(620px,calc(100% - 24px));box-sizing:border-box;padding:10px 20px 8px;border-radius:18px;border:1px solid var(--line);background:var(--bg);box-shadow:0 1px 2px rgba(22,34,47,.06),0 10px 28px rgba(22,34,47,.12);--hue:var(--fg)}
 .riff-cv-when .top{display:flex;align-items:center;gap:10px;height:24px}
 .riff-cv-when .span{font:600 14px/1 var(--font-body);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -36,7 +35,6 @@
 .riff-cv-when .knob:hover{background:var(--chip-hover)}.riff-cv-when .knob:focus-visible{outline:2px solid var(--route);outline-offset:2px}
 .riff-cv-when .ticks{position:relative;height:16px;margin-top:5px;font:500 11px/16px var(--font-mono);color:var(--muted)}
 .riff-cv-when .ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-
 .riff-cv-pin .n{width:16px;height:16px;left:-8px;top:-8px;box-shadow:0 0 0 2.5px #fff,0 2px 8px rgba(22,34,47,.35)}
 .riff-cv-pin .riff-atlas-tag{opacity:1;visibility:visible;max-width:290px;overflow:hidden;text-overflow:ellipsis}
 .riff-cv-pin:hover .riff-atlas-tag{max-width:none}
