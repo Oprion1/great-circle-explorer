@@ -8,6 +8,7 @@ import argparse, array, bisect, collections, gzip, hashlib, heapq, json, math, m
 import streams as X
 H = os.path.dirname(os.path.abspath(__file__)); t0 = time.time(); say = lambda *a: print(f'{time.time() - t0:6.0f}s', *a, flush=True)
 CUT, SHOW, ROWS, SHELVES, PART, FEW, MOST, ALL = 4, 2, 60, 60, 10_000, 5, 50_000_000, 300_000_000
+PINS = 40                                             # enough to fill the globe when a shelf holds few articles of its own
 LANGS = [l for l in X.WORD if l != 'en']
 # Not subjects: upkeep, and categories that only say when. Centuries and named events stay.
 SKIP = re.compile(r'\bstubs$|^Images of |^Wikipedia |^WikiProject |^Commons |templates$|navigational boxes|logos$|\b(?:dis)?establishments\b|\b(?:births|deaths)$|^(?:Living|Possibly living) people$|^(?:(?:January|February|March|April|May|June|July|August|September|October|November|December) )?\d{3,4}(?: BC)? (?:in|by)\b|\d{3,4}s by\b|\bby (?:year|decade|month)\b|^(?:Years|Decades|Months) (?:in|of)\b', re.I)
@@ -170,17 +171,20 @@ class Place:
                 out[c] = v; left -= v
         return out, left
     def longest(P, S): return sorted(S, key=lambda a: (-P.long(a), a))[:ROWS]
+    def fill(P, own, under):                          # {'more': pinned articles from the shelves below}, the longest first, until about PINS stand on the globe; {} when its own are enough
+        room = min(PINS, ROWS) - sum(a >= 0 for a in P.longest(own)); L = heapq.nsmallest(room, (a for a in under if a >= 0 and a not in own), key=lambda a: (-P.long(a), a)) if room > 0 else []
+        return {'more': [P.art(a) for a in L]} if L else {}
     def write(P, num, art, cat=''):
         """The place's record and its shelves, as FORMAT.md says. num(c): Wikipedia's number for the category. art(a): the article's row."""
-        N = P.T.names; key = lambda c: str(num(c)); srt = lambda L: sorted(L, key=lambda c: (N[c].casefold(), c)); row = lambda c: [key(c), N[c], len(P.under[c]), len(P.tales[c]), len(P.kids[c])]; S = {}
+        N = P.T.names; key = lambda c: str(num(c)); srt = lambda L: sorted(L, key=lambda c: (N[c].casefold(), c)); row = lambda c: [key(c), N[c], len(P.under[c]), len(P.tales[c]), len(P.kids[c])] + ([sorted(P.tales[c])] if P.tales[c] else []); S = {}; P.art = art
         for c in P.under:
             r, u = [], c
             while P.step[u] > 1: u = min((x for x in P.ups[u] if x in P.under), key=lambda x: (-len(P.under[x]), N[x])); r.append([key(u), N[u]])
             r = r[::-1]; more = [[key(x), N[x]] for x in srt(P.ups[c]) if x in P.under and (not r or key(x) != r[-1][0])]
-            S[key(c)] = {'name': N[c], 'up': r, **({'also': more} if more else {}), 'n': len(P.under[c]), 'own': len(P.own[c]), 'a': [art(a) for a in P.longest(P.own[c])], 'sub': [row(k) for k in srt(P.kids[c])], **({'st': sorted(P.st[c])} if P.st[c] else {})}
+            S[key(c)] = {'name': N[c], 'up': r, **({'also': more} if more else {}), 'n': len(P.under[c]), 'own': len(P.own[c]), 'a': [art(a) for a in P.longest(P.own[c])], **P.fill(P.own[c], P.under[c]), 'sub': [row(k) for k in srt(P.kids[c])], **({'st': sorted(P.st[c])} if P.st[c] else {})}
         tops = []
         for k in sorted(P.topics, key=lambda k: (-len(P.topics[k][1]), k)):
-            (sh, left), L = P.topics[k]; sub = [[f'{k}.{key(c)}', N[c], len(sh[c]), 0, 0] for c in sorted(sh, key=lambda c: (-len(sh[c]), N[c]))]; tops.append([k, k, len(L), 0, len(sub)]); S[k] = {'name': k, 'up': [], 'n': len(L), 'own': len(left), 'a': [art(a) for a in P.longest(left)], 'sub': sub}
+            (sh, left), L = P.topics[k]; sub = [[f'{k}.{key(c)}', N[c], len(sh[c]), 0, 0] for c in sorted(sh, key=lambda c: (-len(sh[c]), N[c]))]; tops.append([k, k, len(L), 0, len(sub)]); S[k] = {'name': k, 'up': [], 'n': len(L), 'own': len(left), 'a': [art(a) for a in P.longest(left)], **P.fill(left, L), 'sub': sub}
             for c in sh: S[f'{k}.{key(c)}'] = {'name': N[c], 'up': [[k, k]], 'n': len(sh[c]), 'own': len(sh[c]), 'a': [art(a) for a in P.longest(sh[c])], 'sub': []}
         return {'v': 1, 'cat': N[P.root] if P.root is not None else '', 'n': P.n, 'own': len(P.free), 'a': [art(a) for a in P.longest(P.free)], 'sub': [row(c) for c in srt(P.first)], 'topics': tops, 'st': {s: [key(c) for c in h] for s, h in P.home.items()}, 'parts': 0}, S
 number = lambda i: int(m[1]) if (m := re.search(r'(\d+)$', i)) else 0

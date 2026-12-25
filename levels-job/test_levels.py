@@ -35,6 +35,13 @@ class Rule(unittest.TestCase):
         T, r, S, N = self.make([('Bays of Y', 'Y'), ('Capes of Y', 'Y')], {1: ['Bays of Y'], 2: ['Capes of Y']}, root=None); self.assertEqual(N['Y']['n'], 2)      # one step further when that is what they share
     def test_filed_without_a_pin(self):
         T, r, S, N = self.make([('A', 'X')], {1: ['A'], 2: ['A']}, filed=[-7]); self.assertEqual((r['n'], r['own'], r['a'][0][0]), (2, 1, 'A-7'))
+    def test_a_row_names_its_stories(self):
+        T, r, S, N = self.make([('A', 'X'), ('B', 'A'), ('C', 'X')], {1: ['B'], 2: ['B'], 3: ['C'], 4: ['C']}, stories={'s2': ['B'], 's1': ['A'], 's0': []}); self.assertEqual([x[3:] for x in r['sub']], [[2, 1, ['s1', 's2']], [0, 0]]); self.assertEqual(N['A']['sub'][0][3:], [1, 0, ['s2']]); self.assertEqual(N['A']['st'], ['s1'])
+    def test_an_empty_globe_is_filled_from_below(self):
+        T, r, S, N = self.make([('A', 'X'), ('B', 'A'), ('C', 'A')], {**{i: ['B'] for i in range(1, 60)}, 70: ['C'], 71: ['C', 'A'], 72: []}, filed=[-5]); a = N['A']; self.assertEqual((a['own'], a['a'], a['n']), (1, [['A71', 0, 'war', 1, 0, 0]], 61))
+        self.assertEqual([x[0] for x in a['more']], [f'A{i}' for i in range(1, 40)]); self.assertNotIn('more', N['B']); self.assertNotIn('more', N['C'])      # longest first, 40 with its own; a shelf with nothing below has nothing to add
+        self.assertNotIn('more', r)      # the place's own page draws its dots from today's lists
+        T, r, S, N = self.make([('Y1', 'Y'), ('Y2', 'Y')], {**{i: ['Y1'] for i in range(5)}, 9: []}, root=None); self.assertEqual((S['war']['own'], len(S['war']['more'])), (1, 5))
     def test_parts(self):
         S = {str(i): {'name': os.urandom(400).hex()} for i in range(1, 400)}; S['war'] = {'name': 'war'}; S['war.77'] = {'name': 'w'}; r, P = L.cut({'parts': 0}, S); self.assertGreater(r['parts'], 10)
         for i in S: self.assertIn(i, P[L.number(i) % r['parts']])

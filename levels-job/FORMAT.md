@@ -37,7 +37,7 @@ Every place's page gets levels: India › Economy of India › Trade in India. T
       "s":    {"shelf id": shelf, ...}               only when parts is 0
     }
 
-**shelf row**: `[id, name, n, stories, steps below]` — `n` counts different articles on the shelf and under it; `stories` counts ours; `steps below` is how many shelves stand directly under it. For a topic, `name` is its topic word (`"war"`); the page has the label.
+**shelf row**: `[id, name, n, stories, steps below, [story id, ...]]`, for example `["812", "Disasters in India", 143, 2, 9, ["bengal-famine-1943", "bhopal-gas-1984"]]` (made-up ids) — `n` counts different articles on the shelf and under it; `stories` counts ours, and the list at the end names them, so their dots can take their colours; without stories the row ends after `steps below`; `steps below` is how many shelves stand directly under it. For a topic, `name` is its topic word (`"war"`); the page has the label.
 
 **shelf**:
 
@@ -47,11 +47,14 @@ Every place's page gets levels: India › Economy of India › Trade in India. T
       "also": [["812", "Foreign relations of India"]]    other shelves of this place it stands on too; left out when none
       "n":    297, "own": 12,
       "a":    [article, ...],     the longest standing on this very shelf, 60 at most (fewer if the whole grew too big: "rows" in about.json); own says how many there are
+      "more": [article, ...],    for the globe only, see below; left out when not needed
       "sub":  [shelf row, ...],
       "st":   ["story id", ...]   left out when none
     }
 
 **article**: `[title, year, topic, bytes, lat, lon]`. `year` is 0 when unknown, minus for BC. `topic` is the menu's word (`"war"`, `"town"` ...), so its colour. **Without a pin the row is `[title, 0, "", bytes]`**: list it, draw no dot. Rows come longest first; the page sorts by year as it does now.
+
+**more**: when fewer than 40 of the articles in `a` have a pin, the longest pinned ones from the shelves below, up to 40 pins in all. Draw their dots; do not list or count them: `a`, `own` and `n` do not include them. None of them is in `a`. The place's own record has no `more`: its globe shows the pins of `wiki-places` or `wiki-cells`, as today. If the whole grew too big, 20 or 10 instead of 40.
 
 ## Opening a shelf
 
@@ -76,7 +79,7 @@ So a link straight to a step needs two records: the place, and that one part. `u
 
 ## Sizes
 
-Two practice runs at full size (our own articles, places and towns, made-up categories): 132 MB with few shelves, 297 MB with many, names included, no pack over 13 MB; about 65,000 places, 57,000 of them towns. Wikipedia's real categories have not been through it yet, so expect 130 to 300 MB; above 300 the job lists fewer articles on each shelf (40, 20, then 10) and keeps the true counts. The three-place run shows India's real size first. A place's first record: about 0.4 KB as a middle value, 15 KB at most. One part: about 11 KB, 28 KB at most. So India costs its first record and one part for each step opened, instead of 1 MB. `about.json` holds the real numbers after a run.
+Two practice runs at full size (our own articles, places and towns, made-up categories): 143 MB with few shelves, 318 MB with many (which the job would then shrink), names included, no pack over 14 MB; `more` and the story ids are 8 and 20 MB of that; about 65,000 places, 57,000 of them towns. Wikipedia's real categories have not been through it yet, so expect 130 to 300 MB; above 300 the job lists fewer articles on each shelf (40, 20, then 10) and keeps the true counts. The three-place run shows India's real size first. A place's first record: about 0.4 KB as a middle value, 15 KB at most. One part: about 11 KB, 38 KB at most. So India costs its first record and one part for each step opened, instead of 1 MB. `about.json` holds the real numbers after a run.
 
 ## How it runs and gets out
 
